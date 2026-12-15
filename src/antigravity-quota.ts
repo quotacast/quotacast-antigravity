@@ -1,6 +1,6 @@
 // Hạn mức Antigravity đọc từ JSON của `agy usage --json` do người dùng pipe vào stdin.
 // 100% cục bộ: KHÔNG gọi mạng, KHÔNG tự chạy lệnh `agy`.
-// Lưu tách riêng tại han-muc-antigravity.jsonl để không trộn với han-muc.jsonl của Claude Code.
+// Lưu tách riêng tại han-muc-antigravity.jsonl trong kho cục bộ (~/.token-forecast).
 // Quy tắc riêng tư: chỉ trích tên nhóm mô hình, mã cửa sổ, % đã dùng và mốc reset; bỏ mọi trường khác.
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -225,9 +225,9 @@ function formatPct(v: number, lang: 'vi' | 'en'): string {
 
 const localDateTime = (resetsAt: number) => new Date(resetsAt * 1000).toLocaleString('sv-SE').slice(0, 16);
 
-const PIPE_HINT = 'agy usage --json | node src/cli.ts log-quota --provider antigravity';
+const PIPE_HINT = 'agy usage --json | node src/cli.ts log-quota';
 
-/** Dòng ngắn cho lệnh `log-quota --provider antigravity`. */
+/** Dòng ngắn cho lệnh `log-quota`. */
 export function agStatusLine(samples: AgQuotaSample[], now: Date, lang: 'vi' | 'en' = 'en'): string {
   const vi = lang === 'vi';
   const groups = currentAgGroups(samples, now);
@@ -252,7 +252,7 @@ export function agStatusLine(samples: AgQuotaSample[], now: Date, lang: 'vi' | '
   return `Antigravity · ${parts.join(' | ')}`;
 }
 
-/** Báo cáo đầy đủ cho lệnh `quota --provider antigravity`. */
+/** Báo cáo đầy đủ cho lệnh `quota`. */
 export function agQuotaReport(samples: AgQuotaSample[], now: Date, lang: 'vi' | 'en' = 'en'): string {
   const vi = lang === 'vi';
   if (!samples.length) {

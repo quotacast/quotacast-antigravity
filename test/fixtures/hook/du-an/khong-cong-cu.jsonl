@@ -1,2 +1,0 @@
-{"type":"user","sessionId":"khong","timestamp":"2026-04-01T08:00:00.000Z","promptId":"khong-0","cwd":"/gia/du-an","promptSource":"typed","message":{"content":"NOI-DUNG-BI-MAT"}}
-{"type":"assistant","sessionId":"khong","timestamp":"2026-04-01T08:00:10.000Z","requestId":"rkhong00","message":{"id":"mkhong00","model":"claude-sonnet-5-5","usage":{"input_tokens":5,"output_tokens":500,"cache_creation_input_tokens":1000,"cache_read_input_tokens":40000,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1000}},"content":[{"type":"text","text":"chi tra loi"}]}}

@@ -1,17 +1,17 @@
 {
-  "name": "quotacast",
+  "name": "quotacast-antigravity",
   "version": "0.2.0",
   "private": true,
-  "description": "Forecast and control AI token spend for Claude Code and Antigravity CLI. Runs 100% locally with zero network code.",
-  "keywords": ["tokens", "usage", "forecast", "budget", "claude-code", "antigravity"],
+  "description": "Forecast and track Antigravity AI token usage and 5-hour quota limits. Runs 100% locally with zero network code.",
+  "keywords": ["tokens", "usage", "forecast", "quota", "antigravity", "gemini"],
   "license": "Apache-2.0",
-  "repository": "https://github.com/quotacast/quotacast",
+  "repository": "https://github.com/quotacast/quotacast-antigravity",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "bin": {
-    "quotacast": "dist/cli.js"
+    "quotacast-antigravity": "dist/cli.js"
   },
   "files": [
     "dist"

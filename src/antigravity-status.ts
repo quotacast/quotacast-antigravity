@@ -1,5 +1,5 @@
 // Quy đổi token → % hạn mức 5 giờ và thanh trạng thái 1 dòng cho Antigravity.
-// 100% cục bộ, không gọi mạng; tái sử dụng trực tiếp lõi forecast.ts, alerts.ts, statusline.ts,
+// 100% cục bộ, không gọi mạng; tái sử dụng trực tiếp lõi forecast.ts, alerts.ts,
 // variables.ts, signals.ts, percent.ts, backtest.ts, records.ts và messages.ts.
 import { bigCommand, isBloated } from './alerts.ts';
 import { currentAgGroups, type AgQuotaSample } from './antigravity-quota.ts';
@@ -24,9 +24,10 @@ import { approx, percentSpan, percentText, text, toneOf, type Lang } from './mes
 import { emptyMix, KINDS, MIN_WEIGHTS, nonNegativeFit, type Mix } from './percent.ts';
 import { digests, type CommandRecord } from './records.ts';
 import { languageOf } from './signals.ts';
-import type { Level } from './statusline.ts';
 import type { Report, Step, TimelineTurn } from './types.ts';
 import { PROVEN, queryNow, type Signal } from './variables.ts';
+
+export type Level = 'normal' | 'warn' | 'alert';
 
 const SLACK_MS = 30_000;
 const RESET_JITTER_SEC = 120;
@@ -443,7 +444,7 @@ function agMarksOf(lang: Lang, fc: Pick<AgForecast, 'status' | 'conversion'>, st
 }
 
 const localClock = (resetsAt: number) => new Date(resetsAt * 1000).toLocaleString('sv-SE').slice(11, 16);
-const PIPE_HINT = 'agy usage --json | node src/cli.ts log-quota --provider antigravity';
+const PIPE_HINT = 'agy usage --json | node src/cli.ts log-quota';
 
 const LEVEL_RANK: Record<Level, number> = { normal: 0, warn: 1, alert: 2 };
 

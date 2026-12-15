@@ -426,12 +426,12 @@ test('agy status: 30 khoảng sạch chuyển sang nonNegativeFit (weights) và 
 
     const lineLong = execFileSync(
       process.execPath,
-      [cli, 'statusline', '--provider', 'antigravity', '--kho', store, '--dir', brain, '--conversation', 'conv-cli-long', '--prompt', 'sửa lỗi giúp tôi'],
+      [cli, 'statusline', '--kho', store, '--dir', brain, '--conversation', 'conv-cli-long', '--prompt', 'sửa lỗi giúp tôi'],
       { encoding: 'utf8' },
     ).trim();
     const lineNew = execFileSync(
       process.execPath,
-      [cli, 'statusline', '--provider', 'antigravity', '--kho', store, '--dir', brain, '--conversation', 'conv-brand-new', '--prompt', 'sửa lỗi giúp tôi'],
+      [cli, 'statusline', '--kho', store, '--dir', brain, '--conversation', 'conv-brand-new', '--prompt', 'sửa lỗi giúp tôi'],
       { encoding: 'utf8' },
     ).trim();
 
@@ -542,7 +542,7 @@ test('agy Nhịp 2: nhận diện lệnh đang chạy, cập nhật dự báo sa
     assert.match(bloatedVi.line, /lệnh ~.+% \(bước 3, thô\) ⚠ phình$/);
     assert.match(bloatedVi.bloatMessage ?? '', /Việc này đang lớn hơn dự tính: đã tiêu .+, cận trên lúc đầu là .+\./);
 
-    // 4. Kiểm tra agWalkForward + CLI bien-so --provider antigravity --tu.
+    // 4. Kiểm tra agWalkForward + CLI bien-so --tu.
     const wf = agWalkForward(report, samples, { since: atMin(60) });
     assert.equal(wf.phase1Ok.n, 2, 'chỉ tính lệnh hoàn chỉnh từ phút 60 (không tính lệnh active)');
     assert.equal(wf.cleanIntervals, 1);
@@ -552,7 +552,7 @@ test('agy Nhịp 2: nhận diện lệnh đang chạy, cập nhật dự báo sa
       await writeFile(agStoreFile(store), samples.map((s) => JSON.stringify(s)).join('\n') + '\n', 'utf8');
       const out = execFileSync(
         process.execPath,
-        [cli, 'bien-so', '--provider', 'antigravity', '--kho', store, '--dir', mock.root, '--tu', atMin(60)],
+        [cli, 'bien-so', '--kho', store, '--dir', mock.root, '--tu', atMin(60)],
         { encoding: 'utf8' },
       );
       assert.match(out, /Antigravity \(Gemini Models\)/);
@@ -567,7 +567,7 @@ test('agy Nhịp 2: nhận diện lệnh đang chạy, cập nhật dự báo sa
   }
 });
 
-test('cli statusline --provider antigravity biên (en & vi): kho rỗng, không có transcript, 1 vs 2 nhóm và mọi cửa sổ đã hết hạn', async () => {
+test('cli statusline biên (en & vi): kho rỗng, không có transcript, 1 vs 2 nhóm và mọi cửa sổ đã hết hạn', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'tf-ag-sl-edge-'));
   try {
     const emptyBrain = path.join(root, 'missing-brain');
@@ -578,7 +578,7 @@ test('cli statusline --provider antigravity biên (en & vi): kho rỗng, không 
     await writeFile(path.join(viStore, 'cau-hinh.json'), JSON.stringify({ ngon_ngu: 'vi' }), 'utf8');
 
     const runStatus = (store: string) =>
-      execFileSync(process.execPath, [cli, 'statusline', '--provider', 'antigravity', '--kho', store, '--dir', emptyBrain], {
+      execFileSync(process.execPath, [cli, 'statusline', '--kho', store, '--dir', emptyBrain], {
         encoding: 'utf8',
       }).trim();
 

@@ -1,1 +1,0 @@
-{"type":"assistant","sessionId":"s3","timestamp":"2026-01-01T10:20:00.000Z","requestId":"r-f","message":{"id":"f","model":"mo-hinh-chua-co-gia","usage":{"input_tokens":7,"output_tokens":70,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0}},"content":[]}}

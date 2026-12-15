@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- Split into a dedicated **Antigravity CLI** repository (`quotacast-antigravity`), removing Claude Code plugin/hooks/commands and making Antigravity the sole default provider (no `--provider antigravity` flag needed).
+- Preserved `~/.token-forecast`, `TOKEN_FORECAST_DIR`, `han-muc-antigravity.jsonl`, core forecast math (`src/forecast.ts`), dual Gemini+Claude API pricing table (`src/pricing.ts`), bilingual `en`/`vi` CLI, `[quotacast]` prefix, bench isolation, `docs:sync`, and **41 unit tests** (including the 0-network-code check in `test/security.test.ts`).
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

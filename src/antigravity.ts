@@ -1,14 +1,35 @@
 // Đọc lịch sử cục bộ của Antigravity (chỉ đọc transcript.jsonl, không mạng, không giữ nội dung).
 // Đường dẫn mặc định: %USERPROFILE%\.gemini\antigravity\brain\<conversation-id>\.system_generated\logs\transcript.jsonl
+import { createReadStream } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { BENCH_MARKER_FILE, isBenchName } from './bench.ts';
-import { emptyTotals, lines } from './history.ts';
 import { tokensOf } from './percent.ts';
 import { costUSD } from './pricing.ts';
 import { readSignals } from './signals.ts';
 import type { CacheMiss, Command, Project, Report, Step, Totals, Usage } from './types.ts';
+
+function emptyTotals(): Totals {
+  return {
+    input: 0, output: 0, write5m: 0, write1h: 0, read: 0, webSearches: 0,
+    turns: 0, subagentTurns: 0, toolCalls: 0, usd: 0, unpricedTurns: 0,
+  };
+}
+
+/** Chỉ tách ở "\n": readline của Node còn tách ở U+2028/U+2029 nằm trong nội dung. */
+async function* lines(file: string): AsyncGenerator<string> {
+  let parts: string[] = [];
+  for await (const chunk of createReadStream(file, { encoding: 'utf8' })) {
+    const pieces = (chunk as string).split('\n');
+    if (pieces.length === 1) { parts.push(pieces[0]!); continue; }
+    parts.push(pieces[0]!);
+    yield parts.join('');
+    for (let i = 1; i < pieces.length - 1; i++) yield pieces[i]!;
+    parts = [pieces[pieces.length - 1]!];
+  }
+  yield parts.join('');
+}
 
 const TRANSCRIPT_NAME = 'transcript.jsonl';
 const SYSTEM_DIR = '.system_generated';

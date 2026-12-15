@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { compare, runNew } from '../src/backtest-new.ts';
 import { compactOutlook, forecast, groupOf, minimumOf, running, startOf, tuning, widening, workOf } from '../src/forecast.ts';
-import { testVariables } from '../src/experiment.ts';
-import { outlookFor } from '../src/hooks.ts';
-import type { Dataset } from '../src/store.ts';
 import { bucketsOf, queryNow } from '../src/variables.ts';
-import { readHistory } from '../src/history.ts';
 import type { WorkType } from '../src/labels.ts';
 import { priceOf } from '../src/pricing.ts';
 import type { CommandRecord } from '../src/records.ts';
@@ -100,23 +94,6 @@ test('compact: gần ngưỡng thì báo trước; C0 sau compact học từ cá
   assert.equal(startOf(past, 's', [first, again], at(40))!.c0, 5000 + 42_000, 'phần nạp lại đo từ lần trước: 50.000 − 8.000');
 });
 
-test('cảnh báo sắp compact lấy ngữ cảnh sau bước cuối; vừa compact xong thì thôi', () => {
-  const past = history(30).map((r) => ({ ...r, endContext: 55_000 }));
-  const first = { sessionId: 's', time: at(9, 55), postTokens: 8000, preTokens: 60_000, trigger: 'auto' };
-  const data = { records: past, compactions: [first] } as unknown as Dataset;
-  assert.equal(outlookFor(data, 's', at(40))!.mark, first.time);
-  assert.equal(outlookFor({ ...data, compactions: [first, { ...first, time: at(39) }] }, 's', at(40)), null);
-});
-
-test('phép thử có/không biến: đủ lệnh bị đổi và khoảng hẹp hơn mới là chứng minh', () => {
-  const past = Array.from({ length: 120 }, (_, i) => ({ ...cmd(i, i % 2 ? 20 + (i % 3) : 1 + (i % 2)), effort: i % 2 ? 'high' : 'low' }));
-  const results = testVariables(past, [], at(60));
-  const effort = results.find((r) => r.variable === 'effort')!;
-  assert.ok(effort.changed >= 20 && effort.with!.widthMedian < effort.without!.widthMedian);
-  assert.equal(results.find((r) => r.variable === 'lang')!.proven, false, 'không có số liệu thì vẫn là giả thuyết');
-  assert.equal(testVariables(past.slice(0, 70), [], at(60)).find((r) => r.variable === 'effort')!.proven, false, 'quá ít lệnh mới');
-});
-
 test('cập nhật trong lúc chạy: dùng Δ thật, phần đã tiêu là sàn của khoảng', () => {
   const past = history(60);
   const start = startOf(past, 's', [], at(60))!;
@@ -128,16 +105,6 @@ test('cập nhật trong lúc chạy: dùng Δ thật, phần đã tiêu là sà
   assert.ok(fast.hi!.usd > slow.hi!.usd);
   const long = running(past, before, Array.from({ length: 20 }, (_, k) => step(at(61, k), 50_000 + 1000 * k, 500)), 0)!;
   assert.equal(long.status, 'thin', 'chưa lệnh nào đi xa thế: nói rõ');
-});
-
-test('chạy thử trên lịch sử không nhìn trước tương lai', async () => {
-  const records = history(45);
-  const rows = runNew(records, []);
-  const changed = records.map((r, i) => (i >= 40 ? { ...r, usd: r.usd * 100, n: 99, c0: r.c0 * 3 } : r));
-  assert.deepEqual(runNew(changed, []).slice(0, 40).map((r) => r.before), rows.slice(0, 40).map((r) => r.before));
-  assert.deepEqual(runNew(changed.slice(0, 41), [])[40]!.before, rows[40]!.before, 'số đo của chính lệnh đang đoán không được dùng');
-  const dir = fileURLToPath(new URL('./fixtures/backtest', import.meta.url));
-  assert.ok(compare(await readHistory(dir)).rows > 0);
 });
 
 test('công thức giữ đúng 4 loại token', () => {

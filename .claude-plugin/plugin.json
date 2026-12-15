@@ -1,7 +1,0 @@
-{
-  "name": "quotacast",
-  "version": "0.2.0",
-  "description": "Forecast and control AI token spend in Claude Code. Runs locally; sends nothing over the network.",
-  "license": "Apache-2.0",
-  "keywords": ["tokens", "usage", "forecast", "budget"]
-}

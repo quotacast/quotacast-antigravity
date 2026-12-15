@@ -11,7 +11,6 @@ import { costUSD } from '../src/pricing.ts';
 import { digests } from '../src/records.ts';
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
-const claudeFixtures = fileURLToPath(new URL('./fixtures/projects', import.meta.url));
 
 const iso = (day: number, min: number, sec = 0) =>
   new Date(Date.UTC(2026, 11, day, 10, min, sec)).toISOString();
@@ -313,39 +312,28 @@ test('antigravity: lõi burn rate tái sử dụng digests/typical và hiển th
   assert.match(text, /log không có % hạn mức/);
 });
 
-test('cli: cờ --provider chọn đúng nguồn dữ liệu, không ảnh hưởng Claude Code mặc định', () => {
-  // Antigravity default (du-an), lenh, mo-hinh, quota
-  const agOverview = execFileSync(process.execPath, [cli, '--provider', 'antigravity', '--dir', brainRoot], { encoding: 'utf8' });
+test('cli: Antigravity là nguồn mặc định cho du-an, lenh, mo-hinh, quota và không rò nội dung', () => {
+  const agOverview = execFileSync(process.execPath, [cli, '--dir', brainRoot], { encoding: 'utf8' });
   assert.match(agOverview, /Nguồn dữ liệu: Antigravity/);
   assert.match(agOverview, /Tốc độ tiêu thụ \(burn rate\):/);
   assert.match(agOverview, /Chưa có giá cho: gemini-unreleased-mystery/);
   assert.ok(!agOverview.includes('NOI-DUNG-BI-MAT-AG'));
   assert.ok(!agOverview.includes('SUY-NGHI-BI-MAT'));
 
-  const agCmd = execFileSync(process.execPath, [cli, 'lenh', '11111111', '--provider', 'antigravity', '--dir', brainRoot], { encoding: 'utf8' });
+  const agCmd = execFileSync(process.execPath, [cli, 'lenh', '11111111', '--dir', brainRoot], { encoding: 'utf8' });
   assert.match(agCmd, /Tốc độ tiêu thụ \(burn rate\):/);
   assert.ok(!agCmd.includes('NOI-DUNG-BI-MAT-AG'));
 
-  const agModels = execFileSync(process.execPath, [cli, 'mo-hinh', '--provider', 'antigravity', '--dir', brainRoot], { encoding: 'utf8' });
+  const agModels = execFileSync(process.execPath, [cli, 'mo-hinh', '--dir', brainRoot], { encoding: 'utf8' });
   assert.match(agModels, /gemini-2\.5-flash/);
   assert.match(agModels, /gemini-unreleased-mystery/);
 
   const emptyStore = path.join(brainRoot, 'kho-rong');
-  const agQuota = execFileSync(process.execPath, [cli, 'quota', '--provider', 'antigravity', '--kho', emptyStore], { encoding: 'utf8' });
+  const agQuota = execFileSync(process.execPath, [cli, 'quota', '--kho', emptyStore], { encoding: 'utf8' });
   assert.match(agQuota, /agy usage --json/);
-
-  // Claude Code mặc định và --provider claude cho kết quả y hệt nhau.
-  const claudeDefault = execFileSync(process.execPath, [cli, '--dir', claudeFixtures], { encoding: 'utf8' });
-  const claudeExplicit = execFileSync(process.execPath, [cli, '--provider', 'claude', '--dir', claudeFixtures], { encoding: 'utf8' });
-  assert.equal(claudeExplicit, claudeDefault);
-
-  // Provider không hợp lệ -> thoát mã 1, mặc định báo lỗi tiếng Anh.
-  const bad = spawnSync(process.execPath, [cli, '--provider', 'unknown-provider', '--kho', emptyStore], { encoding: 'utf8' });
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /Unsupported provider: unknown-provider/);
 });
 
-test('cli: --help, lỗi --provider và lỗi tham số hỗ trợ đúng en (mặc định) và vi (qua cấu hình)', async () => {
+test('cli: --help và lỗi tham số hỗ trợ đúng en (mặc định) và vi (qua cấu hình)', async () => {
   const enStore = await mkdtemp(path.join(tmpdir(), 'tf-cli-lang-en-'));
   const viStore = await mkdtemp(path.join(tmpdir(), 'tf-cli-lang-vi-'));
   try {
@@ -353,23 +341,14 @@ test('cli: --help, lỗi --provider và lỗi tham số hỗ trợ đúng en (m�
 
     // 1. --help: mặc định en, đổi cấu hình sang vi thì in HELP_VI.
     const helpEn = execFileSync(process.execPath, [cli, '--help', '--kho', enStore], { encoding: 'utf8' });
-    assert.match(helpEn, /^quotacast: token usage & quota forecast/);
-    assert.match(helpEn, /setup-statusline\s+add or update quotacast statusLine/);
+    assert.match(helpEn, /^quotacast-antigravity: token usage & quota forecast/);
+    assert.match(helpEn, /log-quota\s+record % quota from stdin/);
 
     const helpVi = execFileSync(process.execPath, [cli, '--help', '--kho', viStore], { encoding: 'utf8' });
-    assert.match(helpVi, /^quotacast: bảng chi phí token/);
-    assert.match(helpVi, /setup-statusline\s+tự thêm statusLine/);
+    assert.match(helpVi, /^quotacast-antigravity: bảng chi phí token/);
+    assert.match(helpVi, /log-quota\s+ghi % hạn mức từ stdin/);
 
-    // 2. Sai --provider: en vs vi.
-    const badProvEn = spawnSync(process.execPath, [cli, '--provider', 'bogus', '--kho', enStore], { encoding: 'utf8' });
-    assert.equal(badProvEn.status, 1);
-    assert.match(badProvEn.stderr, /Unsupported provider: bogus/);
-
-    const badProvVi = spawnSync(process.execPath, [cli, '--provider', 'bogus', '--kho', viStore], { encoding: 'utf8' });
-    assert.equal(badProvVi.status, 1);
-    assert.match(badProvVi.stderr, /Nguồn dữ liệu không hỗ trợ: bogus/);
-
-    // 3. Sai cờ / lỗi parseArgs (khối catch ngoài cùng): Error: vs Lỗi:.
+    // 2. Sai cờ / lỗi parseArgs (khối catch ngoài cùng): Error: vs Lỗi:.
     const badFlagEn = spawnSync(process.execPath, [cli, '--kho', enStore, '--unknown-flag'], { encoding: 'utf8' });
     assert.equal(badFlagEn.status, 1);
     assert.match(badFlagEn.stderr, /^Error: /);
@@ -378,14 +357,14 @@ test('cli: --help, lỗi --provider và lỗi tham số hỗ trợ đúng en (m�
     assert.equal(badFlagVi.status, 1);
     assert.match(badFlagVi.stderr, /^Lỗi: /);
 
-    // 4. Lệnh không hợp lệ -> in bảng help đúng ngôn ngữ.
+    // 3. Lệnh không hợp lệ -> in bảng help đúng ngôn ngữ.
     const badCmdEn = spawnSync(process.execPath, [cli, 'khong-ton-tai', '--kho', enStore], { encoding: 'utf8' });
     assert.equal(badCmdEn.status, 1);
-    assert.match(badCmdEn.stderr, /^quotacast: token usage & quota forecast/);
+    assert.match(badCmdEn.stderr, /^quotacast-antigravity: token usage & quota forecast/);
 
     const badCmdVi = spawnSync(process.execPath, [cli, 'khong-ton-tai', '--kho', viStore], { encoding: 'utf8' });
     assert.equal(badCmdVi.status, 1);
-    assert.match(badCmdVi.stderr, /^quotacast: bảng chi phí token/);
+    assert.match(badCmdVi.stderr, /^quotacast-antigravity: bảng chi phí token/);
   } finally {
     await rm(enStore, { recursive: true, force: true });
     await rm(viStore, { recursive: true, force: true });

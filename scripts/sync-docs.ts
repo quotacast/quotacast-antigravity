@@ -18,7 +18,7 @@ const DOC_FILES = ['docs/01-ke-hoach.md', 'docs/02-ky-thuat.md'] as const;
 
 /** Mô tả dự phòng cho các file không có dòng comment mô tả ở đầu file. */
 const FILE_FALLBACK_DESC: Record<string, string> = {
-  'cli.ts': 'Điểm vào dòng lệnh (CLI): phân tích cờ `--provider`, `--dir`, `--kho` và điều phối các lệnh.',
+  'cli.ts': 'Điểm vào dòng lệnh (CLI): phân tích cờ `--dir`, `--conversation`, `--prompt`, `--kho`, `--bench` và điều phối các lệnh Antigravity.',
   'format.ts': 'Định dạng bảng dự án, bảng lệnh và bảng mô hình ra terminal (chỉ số, không nội dung).',
   'types.ts': 'Khai báo kiểu dữ liệu cốt lõi (`Usage`, `Totals`, `Step`, `Command`, `Project`, `Report`).',
 };
@@ -100,10 +100,10 @@ async function buildBlocks(rootDir: string): Promise<Record<string, string>> {
     ['Thông số', 'Giá trị hiện tại trong mã nguồn'],
     [
       ['Tên gói & giấy phép', `\`${pkg.name}\` · ${pkg.license}`],
-      ['Phiên bản trên `package.json`', `\`${pkg.version}\` (đang phát triển nhánh \`v0.2\`)`],
+      ['Phiên bản trên `package.json`', `\`${pkg.version}\``],
       ['Yêu cầu Node.js', `\`${pkg.engines?.node ?? ''}\` (chạy thẳng TypeScript, không cần build)`],
       ['Thư viện chạy kèm (runtime deps)', `\`${runtimeDeps}\` (zero runtime dependencies)`],
-      ['Nguồn dữ liệu (`--provider`)', '`claude` (mặc định), `antigravity`'],
+      ['Nền tảng hỗ trợ', 'Antigravity CLI (chỉ đọc cục bộ, 0 lời gọi mạng)'],
       ['Quy mô mã nguồn', `\`${srcFiles.length}\` file trong \`src/\` · \`${testFiles.length}\` file test trong \`test/\``],
       ['Bảng giá API công khai (`src/pricing.ts`)', `\`${MODELS.length}\` mô hình (mô hình ngoài bảng trả \`null\`, hiển thị \`?\`)`],
     ],

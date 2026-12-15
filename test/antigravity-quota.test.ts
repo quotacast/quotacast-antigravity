@@ -14,7 +14,6 @@ import {
   readAgSamples,
   saveAgSample,
 } from '../src/antigravity-quota.ts';
-import { readSamples } from '../src/limits.ts';
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 const NOW = new Date('2026-12-13T17:10:00Z');
@@ -154,9 +153,10 @@ test('agy quota: JSON hỏng, status lỗi, hoặc thiếu dữ liệu hợp l�
 });
 
 test('agy quota: lưu tách biệt han-muc-antigravity.jsonl, khử trùng lặp, giữ tăng nhỏ dạng số thực và bỏ cửa sổ hết hạn', () => withStore(async (dir) => {
-  // Tạo sẵn file hạn mức Claude Code để đảm bảo tuyệt đối không bị sửa hay trộn lẫn.
-  const claudeLine = '{"time":"2026-12-13T10:00:00.000Z","fiveHour":{"used":42,"resetsAt":1800000000}}\n';
-  writeFileSync(path.join(dir, 'han-muc.jsonl'), claudeLine, 'utf8');
+  // Tạo sẵn file hạn mức khác trong cùng kho để đảm bảo tuyệt đối không bị sửa hay trộn lẫn.
+  const otherFile = path.join(dir, 'other-quota.jsonl');
+  const otherLine = '{"time":"2026-12-13T10:00:00.000Z","fiveHour":{"used":42,"resetsAt":1800000000}}\n';
+  writeFileSync(otherFile, otherLine, 'utf8');
 
   const s1 = parseAgUsage(mockAgyJson({ gemini5hRem: 0.9338, gemini5hReset: futureIso(2) }), NOW)!;
   assert.equal(await saveAgSample(dir, s1), true);
@@ -182,9 +182,8 @@ test('agy quota: lưu tách biệt han-muc-antigravity.jsonl, khử trùng lặp
   assert.equal(currentAgBucket(saved, 'Gemini Models', 'fiveHour', later), undefined);
   assert.ok(currentAgBucket(saved, 'Claude and GPT models', 'fiveHour', later));
 
-  // File Claude Code không bị chạm tới.
-  assert.equal(readFileSync(path.join(dir, 'han-muc.jsonl'), 'utf8'), claudeLine);
-  assert.equal((await readSamples(dir)).length, 1);
+  // File khác trong kho không bị chạm tới.
+  assert.equal(readFileSync(otherFile, 'utf8'), otherLine);
 }));
 
 test('agy quota: bỏ qua dòng ghi dở trong han-muc-antigravity.jsonl', () => withStore(async (dir) => {
@@ -195,10 +194,10 @@ test('agy quota: bỏ qua dòng ghi dở trong han-muc-antigravity.jsonl', () =>
   assert.equal(currentAgGroups(samples, NOW).length, 2);
 }));
 
-test('cli: pipe agy usage --json vào log-quota --provider antigravity rồi xem bằng quota --provider antigravity', () => withStore((dir) => {
+test('cli: pipe agy usage --json vào log-quota rồi xem bằng quota', () => withStore((dir) => {
   const emptyBrain = path.join(dir, 'brain-rong');
   const run = (args: string[], stdin?: string) =>
-    execFileSync(process.execPath, [cli, ...args, '--provider', 'antigravity', '--kho', dir, '--dir', emptyBrain], {
+    execFileSync(process.execPath, [cli, ...args, '--kho', dir, '--dir', emptyBrain], {
       ...(stdin !== undefined && { input: stdin }),
       encoding: 'utf8',
     });
@@ -206,7 +205,7 @@ test('cli: pipe agy usage --json vào log-quota --provider antigravity rồi xem
   // Chưa có mốc nào -> hướng dẫn pipe lệnh agy usage --json (mặc định tiếng Anh).
   const emptyOut = run(['quota']);
   assert.match(emptyOut, /No Antigravity quota numbers recorded yet/);
-  assert.match(emptyOut, /agy usage --json \| node src\/cli\.ts log-quota --provider antigravity/);
+  assert.match(emptyOut, /agy usage --json \| node src\/cli\.ts log-quota/);
 
   // Pipe JSON giả lập có hạn mức thật (reset ở tương lai so với Date.now()).
   const fut5h = new Date(Date.now() + 3 * 3_600_000).toISOString();
@@ -225,7 +224,6 @@ test('cli: pipe agy usage --json vào log-quota --provider antigravity rồi xem
   assert.match(logLine, /^Gemini: 5h 6\.6% \(resets \d\d:\d\d\) · week 9\.3% · \(need more % samples to forecast next task\)$/);
   assert.ok(!logLine.includes('Claude'), 'nhóm 0% được tự động ẩn');
   assert.ok(existsSync(agStoreFile(dir)));
-  assert.ok(!existsSync(path.join(dir, 'han-muc.jsonl')), 'không tạo hay đụng file của Claude Code');
 
   // File lưu trên đĩa không chứa thông tin nhạy cảm.
   const storedText = readFileSync(agStoreFile(dir), 'utf8');
@@ -251,11 +249,11 @@ test('cli: pipe agy usage --json vào log-quota --provider antigravity rồi xem
   assert.match(agQuotaReport([sample], new Date(), 'vi'), /Hạn mức 5 giờ: đã dùng 6,6%, còn 93,4%/);
 }));
 
-test('cli log-quota --provider antigravity biên: stdin rỗng/lỗi, --kho lồng cấp mới, chống lặp, đổi cửa sổ 5h (40% -> 3%) và thiếu bucket', () => withStore((root) => {
+test('cli log-quota biên: stdin rỗng/lỗi, --kho lồng cấp mới, chống lặp, đổi cửa sổ 5h (40% -> 3%) và thiếu bucket', () => withStore((root) => {
   const emptyBrain = path.join(root, 'no-brain');
   const nestedStore = path.join(root, 'new-dir', 'nested-kho');
   const runLog = (store: string, stdin: string) =>
-    spawnSync(process.execPath, [cli, 'log-quota', '--provider', 'antigravity', '--kho', store, '--dir', emptyBrain], {
+    spawnSync(process.execPath, [cli, 'log-quota', '--kho', store, '--dir', emptyBrain], {
       input: stdin,
       encoding: 'utf8',
     });
@@ -314,14 +312,14 @@ test('cli log-quota --provider antigravity biên: stdin rỗng/lỗi, --kho lồ
   assert.equal(readFileSync(agStoreFile(nestedStore), 'utf8').trim().split('\n').length, 3);
 }));
 
-test('cli quota --provider antigravity biên: kho rỗng, 1 nhóm thiếu weekly vs 2 nhóm đầy đủ ở cả en và vi', () => withStore((root) => {
+test('cli quota biên: kho rỗng, 1 nhóm thiếu weekly vs 2 nhóm đầy đủ ở cả en và vi', () => withStore((root) => {
   const enStore = path.join(root, 'en-store');
   const viStore = path.join(root, 'vi-store');
   mkdirSync(viStore, { recursive: true });
   writeFileSync(path.join(viStore, 'cau-hinh.json'), JSON.stringify({ ngon_ngu: 'vi' }), 'utf8');
 
   const runQuota = (store: string) =>
-    execFileSync(process.execPath, [cli, 'quota', '--provider', 'antigravity', '--kho', store], { encoding: 'utf8' });
+    execFileSync(process.execPath, [cli, 'quota', '--kho', store], { encoding: 'utf8' });
 
   // 1. Kho rỗng: en (mặc định) và vi (qua cau-hinh.json).
   assert.match(runQuota(enStore), /No Antigravity quota numbers recorded yet/);
