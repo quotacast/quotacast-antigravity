@@ -26,10 +26,19 @@ node src/cli.ts statusline
 node src/cli.ts quota
 ```
 
+4. **Diagnose heavy / parallel sessions immediately** (works on minute 1 even before recording any `agy` samples):
+
+```bash
+node src/cli.ts diagnose
+node src/cli.ts review
+```
+
 ## What it does
 
 - **Forecast before running (Phase 1).** Uses the current conversation context (`C₀`) and your own past Antigravity commands to output a range of 5-hour limit `%` (e.g. `next ~1.2–9.5% · left after ~56–65%`). Always a range, never a fake single number.
 - **In-run updates & bloat detection (Phase 2).** Once a command reaches step 2+, updates the range using the real context growth (`Δ`) and output tokens (`o`), and flags tasks growing beyond the initial upper bound (`⚠ growing`).
+- **Multi-session diagnostics (`diagnose` / `benh`).** Scans all local conversations in the current 5-hour window (automatically falling back to the last 7 days if 5h is empty), detects overlapping parallel sessions, ranks the biggest quota burners, pinpoints root causes (`bloated C₀`, `cache miss`, `long run`, `tool loop`), and estimates how much quota/tokens splitting earlier (`C₀ ≤ max(3× baseline, 50k)`) would save.
+- **Post-command anomaly alerts (`review` / `--tip`).** Checks the latest completed command against your own median/p90 with anti-nag floors (`≥ 3%` 5h quota or `≥ 2M` tokens); stays silent on normal commands and prints 1 actionable tip line on spikes (`statusline --tip` / `log-quota --tip`).
 - **Burn rate & token reports.** `node src/cli.ts du-an`, `lenh <id>`, and `mo-hinh` print per-conversation burn rate (tokens/day, tokens/min, median & p10–p90 per command) and public API USD estimates (unknown models show `?`/`+`, never guessed).
 - **Automatic token-to-`%` calibration.** Until 30 clean quota intervals are recorded, the status line shows `(rough)` (simple `%` per million tokens); once 30 clean intervals accumulate, it automatically switches to learning separate weights for each of the 4 token types. Similarly, `(little data)` is shown until 30 real commands are available.
 
@@ -56,8 +65,10 @@ Run `node src/cli.ts <command>` (or `node dist/cli.js <command>` after `npm run 
 | `du-an` *(default)* | Burn rate & token cost table by conversation |
 | `lenh <id>` | Per-command breakdown and burn rate for one conversation |
 | `mo-hinh` | Full token totals by model, for cross-checking |
-| `log-quota` *(alias: `ghi-han-muc`)* | Read `agy usage --json` from `stdin`, save sample, print 1-line status |
-| `statusline` | Print 1-line quota & next-task / in-run forecast (`--conversation`, `--prompt`) |
+| `log-quota` *(alias: `ghi-han-muc`)* | Read `agy usage --json` from `stdin`, save sample, print 1-line status (add `--tip` for post-command alert) |
+| `statusline` | Print 1-line quota & next-task / in-run forecast (`--conversation`, `--prompt`, `--tip`) |
+| `diagnose` *(alias: `benh`)* | Rank parallel sessions, root causes & estimated savings (`--window 5h\|7d\|all`, `--tu`, `--den`) |
+| `review` *(alias: `sau-lenh`)* | Check the most recent completed command for abnormal burn + 1-line saving tip |
 | `quota` *(alias: `han-muc`)* | Detailed 5-hour & weekly quota by model group |
 | `bien-so` | Walk-forward evaluation on new commands (`--tu`, `--den`, `--gom-bench`) |
 | `hoc` | Scan local history and save numeric session digests to store |

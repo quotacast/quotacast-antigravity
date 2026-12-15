@@ -86,6 +86,10 @@ export interface Command {
   bench?: boolean;
   /** Lệnh đang chạy dở (chưa có lượt trả lời chốt cuối cùng). */
   active?: boolean;
+  /** Chuỗi bước liên tiếp dài nhất cùng gọi một tên công cụ (chỉ số, không lưu đối số). */
+  maxToolStreak?: number;
+  /** Số thông báo lỗi hệ thống phát sinh trong lệnh (chỉ đếm số). */
+  systemErrors?: number;
 }
 
 /** Một lần nén ngữ cảnh. */

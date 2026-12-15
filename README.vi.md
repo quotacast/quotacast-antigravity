@@ -26,10 +26,19 @@ node src/cli.ts statusline
 node src/cli.ts quota
 ```
 
+4. **Bắt bệnh nhiều phiên song song ngay phút đầu cài** (chạy được ngay cả khi chưa ghi mốc `agy` nào):
+
+```bash
+node src/cli.ts diagnose
+node src/cli.ts review
+```
+
 ## Công cụ làm gì
 
 - **Dự báo trước khi chạy (Nhịp 1).** Dựa trên ngữ cảnh nền hiện tại (`C₀`) và lịch sử lệnh Antigravity của chính bạn để xuất khoảng `%` hạn mức 5 giờ (ví dụ `lệnh tới ~1,2–9,5% · còn lại sau đó ~56–65%`). Luôn là khoảng, không bao giờ một con số giả chính xác.
 - **Cập nhật trong lúc chạy & cảnh báo phình (Nhịp 2).** Từ bước thứ 2 trở đi, cập nhật khoảng dự báo theo tốc độ phình ngữ cảnh thật (`Δ`) và đầu ra thật (`o`), đồng thời cảnh báo nếu tác vụ đang phình vượt cận trên ban đầu (`⚠ phình`).
+- **Bắt bệnh nhiều phiên song song (`diagnose` / `benh`).** Quét toàn bộ hội thoại cục bộ trong cửa sổ 5 giờ hiện tại (tự lùi sang 7 ngày gần nhất nếu 5h trống), phát hiện các cặp phiên chạy song song, xếp hạng phiên đốt nhiều nhất, chỉ rõ nguyên nhân (`C₀ phình`, `mất cache`, `nhiều bước`, `gọi lặp`) và ước tính phần tiết kiệm nếu tách phiên sớm (`C₀ ≤ max(3× nền, 50k)`).
+- **Báo động & gợi ý sau lệnh (`review` / `--tip`).** So lệnh vừa hoàn thành gần nhất với mức giữa/p90 của chính bạn kèm sàn chống phiền (`≥ 3%` hạn mức 5h hoặc `≥ 2 tr` token); im lặng với lệnh bình thường và chỉ in 1 dòng gợi ý khi có đột biến (`statusline --tip` / `log-quota --tip`).
 - **Bảng tốc độ tiêu thụ (burn rate).** `node src/cli.ts du-an`, `lenh <id>` và `mo-hinh` in tốc độ đốt token theo hội thoại (token/ngày, token/phút, trung vị & p10–p90 mỗi lệnh) kèm giá API tham khảo (mô hình chưa có giá hiện `?`/`+`, tuyệt đối không tự đoán).
 - **Tự động hiệu chuẩn quy đổi token → `%`.** Khi chưa đủ 30 khoảng hạn mức sạch, thanh trạng thái gắn nhãn `(thô)` / `(rough)` (tỷ lệ `%` trên mỗi triệu token); đủ 30 khoảng sạch sẽ tự chuyển sang học trọng số riêng cho 4 loại token. Tương tự, nhãn `(ít dữ liệu)` / `(little data)` hiện cho tới khi có đủ 30 lệnh thật.
 
@@ -56,8 +65,10 @@ Chạy `node src/cli.ts <lệnh>` (hoặc `node dist/cli.js <lệnh>` sau khi ch
 | `du-an` *(mặc định)* | Bảng tốc độ tiêu thụ & chi phí token theo hội thoại |
 | `lenh <id>` | Chi tiết từng lệnh và tốc độ tiêu thụ của một hội thoại |
 | `mo-hinh` | Tổng token đầy đủ theo mô hình để đối chiếu |
-| `log-quota` *(tên phụ: `ghi-han-muc`)* | Đọc `agy usage --json` từ `stdin`, lưu mốc và in 1 dòng trạng thái |
-| `statusline` | In 1 dòng hạn mức & dự báo lệnh tới / đang chạy (`--conversation`, `--prompt`) |
+| `log-quota` *(tên phụ: `ghi-han-muc`)* | Đọc `agy usage --json` từ `stdin`, lưu mốc và in 1 dòng trạng thái (thêm `--tip` để bật cảnh báo sau lệnh) |
+| `statusline` | In 1 dòng hạn mức & dự báo lệnh tới / đang chạy (`--conversation`, `--prompt`, `--tip`) |
+| `diagnose` *(tên phụ: `benh`)* | Bắt bệnh nhiều phiên song song, nguyên nhân đốt hạn mức & tiết kiệm ước tính (`--window 5h\|7d\|all`, `--tu`, `--den`) |
+| `review` *(tên phụ: `sau-lenh`)* | Kiểm tra lệnh vừa hoàn thành gần nhất xem có đốt bất thường + 1 dòng gợi ý tiết kiệm |
 | `quota` *(tên phụ: `han-muc`)* | Chi tiết hạn mức 5 giờ & tuần theo nhóm mô hình |
 | `bien-so` | Đánh giá walk-forward trên lệnh mới (`--tu`, `--den`, `--gom-bench`) |
 | `hoc` | Đọc lịch sử cục bộ và ghi bản tóm tắt số vào kho |

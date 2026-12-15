@@ -125,10 +125,40 @@ interface Turn {
   usage: Usage;
   time: string;
   toolCalls: number;
+  /** Chỉ tên công cụ tạm trong bộ nhớ để tính maxToolStreak; tuyệt đối không giữ args hay lưu ra đĩa. */
+  toolNames: string[];
   project: ProjectDraft;
   command: Command | undefined;
   key: string;
   sessionId: string;
+}
+
+function readToolNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const names: string[] = [];
+  for (const item of raw) {
+    if (item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string') {
+      const n = (item as { name: string }).name.trim();
+      if (n) names.push(n);
+    }
+  }
+  return names;
+}
+
+function computeMaxToolStreak(steps: { time: string; toolNames: string[] }[]): number {
+  const ordered = [...steps].sort((a, b) => a.time.localeCompare(b.time));
+  let prev = new Map<string, number>();
+  let best = 0;
+  for (const s of ordered) {
+    const next = new Map<string, number>();
+    for (const name of new Set(s.toolNames)) {
+      const len = (prev.get(name) ?? 0) + 1;
+      next.set(name, len);
+      if (len > best) best = len;
+    }
+    prev = next;
+  }
+  return best;
 }
 
 interface ProjectDraft {
@@ -234,11 +264,15 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
         }
 
         if (r.source !== 'MODEL' || r.type !== 'PLANNER_RESPONSE') {
+          if (current && r.source === 'SYSTEM' && r.type === 'ERROR_MESSAGE') {
+            current.systemErrors = (current.systemErrors ?? 0) + 1;
+          }
           if (current && r.status === 'RUNNING') current.active = true;
           continue;
         }
 
         const toolCalls = Array.isArray(r.tool_calls) ? r.tool_calls.length : 0;
+        const toolNames = readToolNames(r.tool_calls);
         if (current) {
           if (r.status === 'CANCELLED' || r.status === 'INTERRUPTED') {
             current.interrupted = true;
@@ -275,7 +309,10 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
           if (usage.output > seen.usage.output || (usage.output === seen.usage.output && tokensOf(usage) > tokensOf(seen.usage))) {
             seen.usage = usage;
           }
-          if (toolCalls > seen.toolCalls) seen.toolCalls = toolCalls;
+          if (toolCalls > seen.toolCalls) {
+            seen.toolCalls = toolCalls;
+            seen.toolNames = toolNames;
+          }
           if (time > seen.time) seen.time = time;
           if (model !== '(không rõ)') seen.model = model;
           continue;
@@ -286,6 +323,7 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
           usage,
           time,
           toolCalls,
+          toolNames,
           project,
           command: current,
           key,
@@ -319,6 +357,7 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
     });
   }
 
+  const cmdToolSteps = new Map<Command, { time: string; toolNames: string[] }[]>();
   for (const turn of turns.values()) {
     const usd = costUSD(turn.model, turn.usage, false);
     const project = projects.get(turn.project)!;
@@ -353,6 +392,9 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
         calls: turn.toolCalls,
       };
       turn.command.steps.push(step);
+      let list = cmdToolSteps.get(turn.command);
+      if (!list) cmdToolSteps.set(turn.command, list = []);
+      list.push({ time: turn.time, toolNames: turn.toolNames });
       if (turn.time) {
         if (!turn.command.start || turn.time < turn.command.start) turn.command.start = turn.time;
         if (turn.time > turn.command.end) turn.command.end = turn.time;
@@ -364,6 +406,10 @@ export async function readAntigravityHistory(rootDir = defaultAntigravityDir()):
       if (day) project.days.add(day);
       if (turn.time > project.last) project.last = turn.time;
     }
+  }
+  for (const [cmd, steps] of cmdToolSteps) {
+    const streak = computeMaxToolStreak(steps);
+    if (streak >= 2) cmd.maxToolStreak = streak;
   }
 
   const list = [...projects.values()]

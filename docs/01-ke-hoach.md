@@ -14,7 +14,7 @@ Tài liệu dành cho người đọc lần đầu, đối tác kỹ thuật ho�
 | Yêu cầu Node.js | `>=22.18` (chạy thẳng TypeScript, không cần build) |
 | Thư viện chạy kèm (runtime deps) | `0` (zero runtime dependencies) |
 | Nền tảng hỗ trợ | Antigravity CLI (chỉ đọc cục bộ, 0 lời gọi mạng) |
-| Quy mô mã nguồn | `23` file trong `src/` · `7` file test trong `test/` |
+| Quy mô mã nguồn | `24` file trong `src/` · `8` file test trong `test/` |
 | Bảng giá API công khai (`src/pricing.ts`) | `21` mô hình (mô hình ngoài bảng trả `null`, hiển thị `?`) |
 <!-- AUTO:END:project-meta -->
 
@@ -37,6 +37,7 @@ Người dùng AI coding agent trên Antigravity thường không biết lệnh 
 | Dự báo khoảng Nhịp 1 (`C₀` theo `conversationId`, `lang`, `widening` 3 nhánh) | **Đã xong** (`src/forecast.ts`, `src/antigravity-status.ts`) |
 | Cập nhật Nhịp 2 (`running`) & cảnh báo phình (`isBloated`) | **Đã xong tầng CLI 0 token** (`transcript.jsonl` flush từng bước; UI thời gian thực trong IDE chờ hỗ trợ thanh trạng thái / vá `user_markdown`) |
 | Thanh trạng thái 1 dòng & song ngữ `en` (mặc định) / `vi` | **Đã xong** (`statusline`, `quota`, `log-quota`, `config`) |
+| Bắt bệnh nhiều phiên song song & báo động sau lệnh | **Đã xong** (`src/diagnose.ts`: `diagnose`/`benh`, `review`/`sau-lenh`, `--tip` chống phiền, chạy ngay khi chưa có mốc `agy`) |
 | Tách dữ liệu bài test (`bench`) khỏi lịch sử thật | **Đã xong** (`src/bench.ts`, `.quotacast-bench`, `--bench`, `QUOTACAST_BENCH=1`) |
 
 ## 4. Kết quả đo thực tế & giới hạn cần biết
@@ -57,7 +58,7 @@ Mọi con số dưới đây là số đo thật trên **1 người dùng, 1 má
 
 ## 5. Lộ trình phát triển
 
-- **Đã xong (`v0.2.0` + tách repo độc lập `quotacast-antigravity`):** đọc `transcript.jsonl`, burn rate, nhận hạn mức số thực từ `agy usage --json` qua `stdin`, quy đổi token → `%` (`rough` → `weights` 4 loại token), Nhịp 1 (`C₀ / lang / widening` 3 nhánh) & lõi Nhịp 2 (`running()` + `isBloated`), CLI mặc định Antigravity song ngữ `en`/`vi`, cơ chế tách `bench`, cơ chế `docs:sync`, và hoàn tất chấm mù `30/30` khoảng sạch (`95,5%` Nhịp 1 / `80,0%` Nhịp 2).
+- **Đã xong (`v0.2.0` + tách repo độc lập `quotacast-antigravity` + nâng cấp chẩn đoán `v0.3`):** đọc `transcript.jsonl`, burn rate, nhận hạn mức số thực từ `agy usage --json` qua `stdin`, quy đổi token → `%` (`rough` → `weights` 4 loại token), Nhịp 1 (`C₀ / lang / widening` 3 nhánh) & lõi Nhịp 2 (`running()` + `isBloated`), CLI mặc định Antigravity song ngữ `en`/`vi`, cơ chế tách `bench`, cơ chế `docs:sync`, hoàn tất chấm mù `30/30` khoảng sạch (`95,5%` Nhịp 1 / `80,0%` Nhịp 2), bổ sung `diagnose` (`benh`) bắt bệnh nhiều phiên song song và `review` (`sau-lenh`) / `--tip` báo động + gợi ý tiết kiệm sau lệnh.
 - **Ưu tiên tiếp theo:** kiểm chứng thêm trên nhóm `Claude and GPT models` và trên máy macOS/Linux thật; theo dõi khả năng gắn hiển thị Nhịp 2 thời gian thực 0 token khi IDE hỗ trợ thanh trạng thái hoặc vá lỗi `metadata.user_markdown`.
 
 ## 6. Cách bên thứ 3 tự kiểm chứng nhanh

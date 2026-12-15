@@ -23,6 +23,7 @@ Mã nguồn viết bằng TypeScript thuần chuẩn ESM (`erasableSyntaxOnly`, 
 | `cli.ts` | Điểm vào dòng lệnh (CLI): phân tích cờ `--dir`, `--conversation`, `--prompt`, `--kho`, `--bench` và điều phối các lệnh Antigravity. |
 | `config.ts` | Cấu hình: một file duy nhất trong kho (mặc định ~/.token-forecast/cau-hinh.json). |
 | `control.ts` | Lệnh điều khiển cấu hình cục bộ (dùng cho `config` / `cau-hinh`). Chạy hoàn toàn trên máy. |
+| `diagnose.ts` | Chẩn đoán nhiều phiên song song, thủ phạm đốt hạn mức & báo động sau lệnh (100% cục bộ, chỉ đọc). |
 | `forecast.ts` | Dự báo một lệnh. Chỉ làm việc với con số và mã nhãn; không đọc gì từ lời giao việc. |
 | `format.ts` | Định dạng bảng dự án, bảng lệnh và bảng mô hình ra terminal (chỉ số, không nội dung). |
 | `labels.ts` | Nhãn [tf] do agent ghi trong câu trả lời. Giữ mã ngắn, thêm vài chữ mô tả nếu agent ghi. |
@@ -108,6 +109,8 @@ chi phí ≈ giá_đọc_đệm × (N × C₀ + Δ × N(N − 1) / 2)
 | `quota` | % hạn mức theo nhóm mô hình đã ghi gần nhất (tên phụ: han-muc) |
 | `log-quota` | ghi % hạn mức từ stdin (pipe agy usage --json) (tên phụ: ghi-han-muc) |
 | `statusline` | xem nhanh thanh trạng thái 1 dòng (hạn mức + dự báo lệnh tới / đang chạy) |
+| `diagnose` | bắt bệnh nhiều phiên song song, nguyên nhân đốt hạn mức & tiết kiệm ước tính (tên phụ: benh) |
+| `review` | kiểm tra lệnh vừa hoàn thành gần nhất xem có đốt bất thường không (tên phụ: sau-lenh) |
 | `quy-doi` | hướng dẫn hiệu chuẩn quy đổi token sang % hạn mức 5 giờ |
 | `hoc` | đọc toàn bộ lịch sử cục bộ, ghi bản tóm tắt (chỉ số) vào kho |
 | `bien-so` | đánh giá walk-forward dự báo trên dữ liệu mới (--tu, --den đổi khoảng thời gian) |
@@ -118,14 +121,16 @@ chi phí ≈ giá_đọc_đệm × (N × C₀ + Δ × N(N − 1) / 2)
 | Cờ | Tác dụng |
 | --- | --- |
 | `--dir <thư mục>` | thư mục lịch sử Antigravity brain (mặc định ~/.gemini/antigravity/brain) |
-| `--conversation <id>` | mã hội thoại hiện tại (dùng cho statusline/log-quota) |
+| `--conversation <id>` | mã hội thoại hiện tại (dùng cho statusline/log-quota/review) |
 | `--prompt <chuỗi>` | lời giao việc hiện tại để trích ngôn ngữ (hoặc biến môi trường QUOTACAST_PROMPT) |
+| `--window <5h\|7d\|all>` | cửa sổ thời gian cho diagnose (mặc định: 5h, tự lùi 7d nếu 5h chưa có lệnh) |
+| `--tip` | thêm 1 dòng cảnh báo cho statusline/log-quota nếu lệnh vừa xong bất thường |
 | `--bench` | gắn thẻ phiên bài test (hoặc QUOTACAST_BENCH=1) để tách khỏi lịch sử thật |
-| `--gom-bench` | tính gộp cả dữ liệu bài test khi chạy bien-so |
+| `--gom-bench` | tính gộp cả dữ liệu bài test khi chạy bien-so / diagnose / review |
 | `--so <n>` | số lệnh gần nhất cần hiện (mặc định 20, 0 = tất cả) |
 | `--kho <thư mục>` | nơi lưu số hạn mức (mặc định ~/.token-forecast) |
 
-Tên phụ tiếng Việt (`ALIASES`): `cau-hinh` → `config` · `han-muc` → `quota` · `ghi-han-muc` → `log-quota`.
+Tên phụ tiếng Việt (`ALIASES`): `cau-hinh` → `config` · `han-muc` → `quota` · `ghi-han-muc` → `log-quota` · `benh` → `diagnose` · `sau-lenh` → `review`.
 <!-- AUTO:END:cli-commands -->
 
 ## 5. Riêng tư & bảo mật
@@ -145,3 +150,4 @@ Tên phụ tiếng Việt (`ALIASES`): `cau-hinh` → `config` · `han-muc` → 
 | **Chốt `widening` bất đối xứng `{ lo, hi }` theo 3 nhánh (tổng mục tiêu `0,8`)** | 3 nhánh khép kín theo tổng mục tiêu `target = 0,8`: tổng trượt `≤ 20%` giữ `{ 1, 1 }`, lệch 1 đuôi lấy `target + otherMiss`, lệch cả 2 đuôi lấy `1 - half`. Chấm mù sau mốc `8e7a61b` đạt **95,5%** Nhịp 1 (22 lệnh `ok`, rộng 11,0×) và **80,0%** Nhịp 2 sau bước 3 (20 lệnh, rộng 5,0×) khi đủ `30/30` khoảng sạch `weights`. |
 | **Giữ Nhịp 2 (`running()` + `isBloated`) ở tầng CLI 0 token** | Đã xác minh `transcript.jsonl` flush từng bước `PLANNER_RESPONSE` ra đĩa ngay giữa phiên; nối trực tiếp `running(..., { tokenOnly: true })` và `isBloated()` trong `src/antigravity-status.ts`. Do backend Antigravity App tới bản `2.40.0` còn lỗi `proto_utils.go` với `metadata.user_markdown`, giữ Nhịp 2 chạy ở tầng CLI 0 token thay vì tiêm `systemMessage`. |
 | **Chuẩn hóa CLI song ngữ (`en` mặc định / `vi`) & giữ kho `~/.token-forecast`** | `src/cli.ts` đọc sớm `ngon_ngu` (mặc định `en`, hỗ trợ `vi`) cho `--help`, lỗi tham số và khối `catch` (`Error:` / `Lỗi:`), còn `scripts/sync-docs.ts` ưu tiên đọc `HELP_VI` để giữ `docs/02-ky-thuat.md` đồng nhất tiếng Việt. Giữ nguyên `~/.token-forecast`, `TOKEN_FORECAST_DIR` và `han-muc-antigravity.jsonl` để không mất dữ liệu hiệu chuẩn cũ. |
+| **Chẩn đoán nhiều phiên song song (`diagnose`) & báo động sau lệnh (`review` / `--tip`)** | `src/diagnose.ts` tái sử dụng trực tiếp `startStats()`, `typical()`, `agToPercent()` và `report.cacheMisses` (không sửa `src/forecast.ts`). Ước tính tiết kiệm dùng mốc trần thực tế `capC0 = max(3 × baselineC0, 50k)` (fallback sang token khi chưa có mốc `agy`); báo động sau lệnh chỉ bật khi vượt đồng thời `max(2,5 × p50, p90)` và sàn `≥ 3,0%` (hoặc `≥ 2M` token) để tránh làm phiền, giữ nguyên hợp đồng 1 dòng mặc định cho `statusline`/`log-quota`. |

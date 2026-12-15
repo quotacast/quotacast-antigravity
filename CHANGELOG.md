@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Multi-session diagnostics (`diagnose` / alias `benh`, `--window 5h|7d|all`, `--tu`, `--den`): detects overlapping parallel conversations, ranks quota culprits, classifies root causes (`bloated C₀`, `cache miss`, `long run`, `tool loop`), and estimates savings using realistic cap `C₀ ≤ max(3× baseline, 50k)` (works on day 1 in token mode even before recording `agy` samples).
+- Post-command anomaly alert & saving tip (`review` / alias `sau-lenh`, and opt-in `--tip` flag on `statusline` / `log-quota` while preserving the strict 1-line default contract), gated by anti-nag thresholds (`≥ max(2.5× p50, p90)` and `≥ 3.0%` 5h quota or `≥ 2M` tokens; `< 5` command fallback `C₀ ≥ 200k` or `N ≥ 20`).
+- Pure-number counters `maxToolStreak` and `systemErrors` in `src/antigravity.ts` (zero tool arguments or prompt contents stored).
+
 ### Changed
 - Split into a dedicated **Antigravity CLI** repository (`quotacast-antigravity`), removing Claude Code plugin/hooks/commands and making Antigravity the sole default provider (no `--provider antigravity` flag needed).
-- Preserved `~/.token-forecast`, `TOKEN_FORECAST_DIR`, `han-muc-antigravity.jsonl`, core forecast math (`src/forecast.ts`), dual Gemini+Claude API pricing table (`src/pricing.ts`), bilingual `en`/`vi` CLI, `[quotacast]` prefix, bench isolation, `docs:sync`, and **41 unit tests** (including the 0-network-code check in `test/security.test.ts`).
+- Preserved `~/.token-forecast`, `TOKEN_FORECAST_DIR`, `han-muc-antigravity.jsonl`, core forecast math (`src/forecast.ts`), dual Gemini+Claude API pricing table (`src/pricing.ts`), bilingual `en`/`vi` CLI, `[quotacast]` prefix, bench isolation, `docs:sync`, and **45 unit tests** (including the 0-network-code check in `test/security.test.ts`).
 
 ## [0.2.0] - 2026-12-15
 

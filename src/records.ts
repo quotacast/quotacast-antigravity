@@ -75,6 +75,10 @@ export interface CommandRecord {
   bench?: boolean;
   /** Lệnh đang chạy dở (chưa có lượt trả lời chốt cuối cùng). */
   active?: boolean;
+  /** Chuỗi bước liên tiếp dài nhất cùng gọi một tên công cụ (chỉ số, không lưu đối số). */
+  maxToolStreak?: number;
+  /** Số thông báo lỗi hệ thống phát sinh trong lệnh (chỉ đếm số). */
+  systemErrors?: number;
 }
 
 export interface Digest {
@@ -158,6 +162,8 @@ function record(project: string, c: Command, around: Around): CommandRecord | nu
     missingData: around.missingData,
     ...((c.bench || isBenchName(project) || isBenchName(c.sessionId)) && { bench: true }),
     ...(c.active && { active: true }),
+    ...(c.maxToolStreak && { maxToolStreak: c.maxToolStreak }),
+    ...(c.systemErrors && { systemErrors: c.systemErrors }),
   };
 }
 
