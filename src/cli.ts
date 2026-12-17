@@ -28,6 +28,8 @@ import { defaultStoreDir, learnReport } from './store.ts';
 import {
   DEFAULT_WATCH_INTERVAL_MS,
   DEFAULT_WATCH_THRESHOLDS,
+  parseWatchLang,
+  resolveWatchLang,
   watchAntigravity,
 } from './watch.ts';
 
@@ -56,6 +58,7 @@ const HELP = `quotacast-antigravity: token usage & quota forecast from local Ant
   --window <5h|7d|all>   time window for diagnose (default: 5h, falls back to 7d if 5h is empty)
   --tip                  append a 1-line warning to statusline/log-quota if last task was abnormal
   --alert                enable Windows sound + popup notification for watch
+  --lang <en|vi>         alert display language for watch/enable (default en, or QUOTACAST_LANG env)
   --interval <ms>        polling interval in ms for watch (default 1500, min 500)
   --max-burn <pct>       single-turn quota burn % alert threshold for watch (default 5)
   --max-steps <n>        fallback tool-step alert threshold when % conversion is unavailable (default 12)
@@ -91,6 +94,7 @@ const HELP_VI = `quotacast-antigravity: bảng chi phí token & dự báo hạn 
   --window <5h|7d|all>   cửa sổ thời gian cho diagnose (mặc định: 5h, tự lùi 7d nếu 5h chưa có lệnh)
   --tip                  thêm 1 dòng cảnh báo cho statusline/log-quota nếu lệnh vừa xong bất thường
   --alert                bật âm thanh + thông báo góc màn hình Windows cho lệnh watch
+  --lang <en|vi>         ngôn ngữ hiển thị thẻ cảnh báo cho watch/enable (mặc định en, hoặc QUOTACAST_LANG)
   --interval <ms>        chu kỳ quét log (ms) cho watch (mặc định 1500, tối thiểu 500)
   --max-burn <pct>       ngưỡng % hạn mức đốt trong 1 lượt cho watch (mặc định 5)
   --max-steps <n>        ngưỡng dự phòng số bước gọi tool khi chưa có hệ số % (mặc định 12)
@@ -202,6 +206,7 @@ async function main(): Promise<number> {
       window: { type: 'string' },
       tip: { type: 'boolean' },
       alert: { type: 'boolean' },
+      lang: { type: 'string' },
       interval: { type: 'string' },
       'max-burn': { type: 'string' },
       'max-steps': { type: 'string' },
@@ -226,6 +231,14 @@ async function main(): Promise<number> {
   const command = Object.hasOwn(ALIASES, typed) ? ALIASES[typed]! : typed;
   const limit = Number(values.so ?? 20);
   if (values.help) { console.log(helpOf()); return 0; }
+  if (values.lang !== undefined && parseWatchLang(values.lang) === null) {
+    console.error(msg(
+      `Ngôn ngữ không hợp lệ cho --lang: ${values.lang}. Hỗ trợ: en, vi.`,
+      `Invalid language for --lang: ${values.lang}. Supported: en, vi.`,
+    ));
+    return 1;
+  }
+  const watchLang = resolveWatchLang(parseWatchLang(values.lang) ?? undefined, process.env);
   if (values.window !== undefined && !['5h', '7d', 'all'].includes(values.window)) {
     console.error(msg(
       `Cửa sổ không hợp lệ: ${values.window}. Hỗ trợ: 5h, 7d, all.`,
@@ -324,6 +337,7 @@ async function main(): Promise<number> {
         dir,
         store,
         alert: values.alert === true,
+        lang: watchLang,
         intervalMs,
         thresholds: { maxBurnPct, maxSteps, maxC0, maxStreak },
         ...(values.conversation && { conversationId: values.conversation }),
@@ -347,8 +361,8 @@ async function main(): Promise<number> {
     if (values['max-c0']) extraArgs.push('--max-c0', values['max-c0']);
     if (values['max-streak']) extraArgs.push('--max-streak', values['max-streak']);
     if (includeBench) extraArgs.push('--gom-bench');
-    const res = await enableAutostart({ extraArgs });
-    (res.ok ? console.log : console.error)(formatEnableResult(res, currentLang));
+    const res = await enableAutostart({ extraArgs, lang: watchLang });
+    (res.ok ? console.log : console.error)(formatEnableResult(res, values.lang ? watchLang : currentLang));
     return res.ok ? 0 : 1;
   }
   if (command === 'disable') {

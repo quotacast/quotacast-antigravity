@@ -14,6 +14,8 @@ import {
   estimateGroupQuotas,
   evaluateActiveCommands,
   formatWatchAlert,
+  parseWatchLang,
+  resolveWatchLang,
   sendWindowsAlert,
   watchAntigravity,
   WatchTracker,
@@ -203,11 +205,20 @@ test('watch: câu chữ song ngữ vi/en đủ 5 tình huống, không hiện m�
     newReasons: ['burn' as const],
   };
 
-  // 1) Heavy burn (vi & en) -> Split task + clipboard prompt
+  // 0) Mặc định luôn là en; hỗ trợ QUOTACAST_LANG=vi và --lang vi
+  assert.equal(resolveWatchLang(undefined, {}), 'en');
+  assert.equal(resolveWatchLang(undefined, { QUOTACAST_LANG: 'vi' }), 'vi');
+  assert.equal(resolveWatchLang('en', { QUOTACAST_LANG: 'vi' }), 'en');
+  assert.equal(resolveWatchLang('vi', {}), 'vi');
+  assert.equal(parseWatchLang('VI'), 'vi');
+  assert.equal(parseWatchLang('fr'), null);
+  assert.equal(formatWatchAlert(baseCmd, undefined, now).title, 'Quotacast · Heavy burn');
+
+  // 1) Heavy burn (vi & en) -> Chia nhỏ việc / Split task + actionPrompt tiếng Anh
   const burnVi = formatWatchAlert(baseCmd, 'vi', now);
-  assert.equal(burnVi.title, 'Quotacast · Lượt này tốn nhiều');
-  assert.equal(burnVi.body, 'Đã tốn ~16,4% · Còn ~62,5% hạn mức\nBấm Stop, chia việc thành bước nhỏ hơn rồi chạy tiếp.');
-  assert.equal(burnVi.dismissLabel, 'Split task');
+  assert.equal(burnVi.title, 'Quotacast · Đốt hạn mức nhanh');
+  assert.equal(burnVi.body, 'Đã tốn ~16,4% · Còn ~62,5% hạn mức\nBấm Stop, chia nhỏ việc ra làm từng bước rồi tiếp tục.');
+  assert.equal(burnVi.dismissLabel, 'Chia nhỏ việc');
   assert.equal(burnVi.actionPrompt, 'Stop here. Split the remaining work into smaller steps and do step 1 only.');
   assert.ok(!burnVi.title.includes('e231f828') && !burnVi.body.includes('e231f828') && !burnVi.terminalLine.includes('e231f828'));
 
@@ -216,15 +227,15 @@ test('watch: câu chữ song ngữ vi/en đủ 5 tình huống, không hiện m�
   assert.equal(burnEn.body, 'Used ~16.4% · ~62.5% quota left\nPress Stop, split the task into smaller steps and continue.');
   assert.equal(burnEn.dismissLabel, 'Split task');
 
-  // 2) Tool loop (vi & en) -> Break loop + clipboard prompt
+  // 2) Tool loop (vi & en) -> Ngắt vòng lặp / Break loop + actionPrompt tiếng Anh
   const loopAlert = { ...baseCmd, estPct: 4.2, remainingPct: 78, reasons: ['tool_loop' as const], newReasons: ['tool_loop' as const] };
   const loopVi = formatWatchAlert(loopAlert, 'vi', now);
-  assert.equal(loopVi.title, 'Quotacast · Agent đang lặp');
+  assert.equal(loopVi.title, 'Quotacast · Bị lặp lệnh');
   assert.equal(
     loopVi.body,
-    'Đã tốn ~4,2% · Còn ~78% hạn mức\nBấm Stop, chỉ thẳng file hoặc lỗi cụ thể để chạy tiếp.',
+    'Đã tốn ~4,2% · Còn ~78% hạn mức\nBấm Stop và chỉ rõ file hoặc lỗi cụ thể để xử lý tiếp.',
   );
-  assert.equal(loopVi.dismissLabel, 'Break loop');
+  assert.equal(loopVi.dismissLabel, 'Ngắt vòng lặp');
   assert.equal(loopVi.actionPrompt, 'Stop repeating the same tool call. State the root cause briefly and propose 1 concrete fix.');
   const loopEn = formatWatchAlert(loopAlert, 'en', now);
   assert.equal(loopEn.title, 'Quotacast · Agent looping');
@@ -232,16 +243,17 @@ test('watch: câu chữ song ngữ vi/en đủ 5 tình huống, không hiện m�
     loopEn.body,
     'Used ~4.2% · ~78% quota left\nPress Stop and point to the exact file or error to continue.',
   );
+  assert.equal(loopEn.dismissLabel, 'Break loop');
 
-  // 3) Heavy context C0 (vi & en, không có mốc remainingPct) -> New chat + clipboard prompt
+  // 3) Heavy context C0 (vi & en, không có mốc remainingPct) -> Mở chat mới / New chat + actionPrompt tiếng Anh
   const c0Alert = { ...baseCmd, estPct: null, remainingPct: null, reasons: ['c0' as const], newReasons: ['c0' as const] };
   const c0Vi = formatWatchAlert(c0Alert, 'vi', now);
-  assert.equal(c0Vi.title, 'Quotacast · Phiên hơi nặng');
+  assert.equal(c0Vi.title, 'Quotacast · Hội thoại quá dài');
   assert.equal(
     c0Vi.body,
-    'Đã tốn ~500k token\nXong lượt này nên mở chat mới, dán tóm tắt ngắn rồi làm tiếp.',
+    'Đã tốn ~500k token\nXong lượt này nên mở chat mới kèm tóm tắt ngắn.',
   );
-  assert.equal(c0Vi.dismissLabel, 'New chat');
+  assert.equal(c0Vi.dismissLabel, 'Mở chat mới');
   assert.equal(
     c0Vi.actionPrompt,
     'Summarize our current progress, changed files, and exact next step in 5 bullet points so I can continue in a new chat.',
@@ -251,38 +263,41 @@ test('watch: câu chữ song ngữ vi/en đủ 5 tình huống, không hiện m�
     formatWatchAlert(c0Alert, 'en', now).body,
     'Used ~500k tokens\nStart a new chat after this turn with a short summary to continue.',
   );
+  assert.equal(formatWatchAlert(c0Alert, 'en', now).dismissLabel, 'New chat');
 
-  // 4) Low quota 20% / 15% (vi & en) -> Switch model (KHÔNG ghi đè Clipboard)
+  // 4) Low quota 20% / 15% (vi & en) -> Đổi model / Switch model (KHÔNG ghi đè Clipboard)
   const low20 = { kind: 'low_quota' as const, groupName: 'Gemini Models', level: 20, usedPct: 81.2, remainingPct: 18.8 };
   const low20Vi = formatWatchAlert(low20, 'vi', now);
-  assert.equal(low20Vi.title, 'Quotacast · Còn ~18,8% hạn mức');
+  assert.equal(low20Vi.title, 'Quotacast · Sắp hết hạn mức (~18,8%)');
   assert.equal(
     low20Vi.body,
-    'Đã tốn ~81,2% · Còn ~18,8% hạn mức\nNên chuyển model nhẹ hơn hoặc gom việc để làm tiếp.',
+    'Đã tốn ~81,2% · Còn ~18,8% hạn mức\nChuyển sang model nhẹ hơn hoặc gom việc để dùng tiết kiệm.',
   );
-  assert.equal(low20Vi.dismissLabel, 'Switch model');
+  assert.equal(low20Vi.dismissLabel, 'Đổi model');
   assert.equal(low20Vi.actionPrompt, undefined);
   assert.equal(formatWatchAlert(low20, 'en', now).title, 'Quotacast · ~18.8% quota left');
   assert.equal(
     formatWatchAlert(low20, 'en', now).body,
     'Used ~81.2% · ~18.8% quota left\nSwitch to a lighter model or batch tasks to keep going.',
   );
+  assert.equal(formatWatchAlert(low20, 'en', now).dismissLabel, 'Switch model');
 
-  // 5) Low quota 10% / 5% (vi & en) -> Wrap up + clipboard prompt
+  // 5) Low quota 10% / 5% (vi & en) -> Chốt việc / Wrap up + actionPrompt tiếng Anh
   const low10 = { kind: 'low_quota' as const, groupName: 'Gemini Models', level: 10, usedPct: 91, remainingPct: 9 };
   const low10Vi = formatWatchAlert(low10, 'vi', now);
-  assert.equal(low10Vi.title, 'Quotacast · Hạn mức sắp hết');
+  assert.equal(low10Vi.title, 'Quotacast · Hạn mức sắp cạn');
   assert.equal(
     low10Vi.body,
-    'Đã tốn ~91% · Còn ~9% hạn mức\nChốt nốt phần đang dở, tránh chạy lệnh đọc nhiều file.',
+    'Đã tốn ~91% · Còn ~9% hạn mức\nChốt gọn thay đổi đang làm, tránh quét thêm nhiều file.',
   );
-  assert.equal(low10Vi.dismissLabel, 'Wrap up');
+  assert.equal(low10Vi.dismissLabel, 'Chốt việc');
   assert.equal(low10Vi.actionPrompt, 'Wrap up the current change cleanly in 1 final step. Do not scan additional files.');
   assert.equal(formatWatchAlert(low10, 'en', now).title, 'Quotacast · Quota almost out');
   assert.equal(
     formatWatchAlert(low10, 'en', now).body,
     'Used ~91% · ~9% quota left\nWrap up the current change and avoid broad file scans.',
   );
+  assert.equal(formatWatchAlert(low10, 'en', now).dismissLabel, 'Wrap up');
 });
 
 test('watch: báo hạn mức thấp [20, 15, 10, 5] trừ tiêu hao sau mốc, chỉ báo 1 lần mỗi mốc và tự reset khi hồi lại', async () => {
@@ -511,4 +526,53 @@ test('watch: alias theo-doi tồn tại và CLI báo lỗi gọn khi cờ ngư�
   const res2 = spawnSync(process.execPath, [cli, 'watch', '--max-burn', '0'], { encoding: 'utf8' });
   assert.equal(res2.status, 1);
   assert.match(res2.stderr, /--max-burn/);
+
+  const res3 = spawnSync(process.execPath, [cli, 'watch', '--lang', 'fr'], { encoding: 'utf8' });
+  assert.equal(res3.status, 1);
+  assert.match(res3.stderr, /--lang/);
+});
+
+test('watch: watchAntigravity truyền lang=vi hiển thị đúng tiếng Việt nhưng giữ actionPrompt tiếng Anh', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'qc-watch-vi-'));
+  const store = await mkdtemp(path.join(tmpdir(), 'qc-watch-vi-store-'));
+  const baseMs = Date.parse('2026-12-16T03:00:00.000Z');
+  try {
+    await writeConv(dir, baseMs, 'conv-vi-1', [{
+      offsetMin: 0,
+      steps: [
+        { inTok: 1_000, readTok: 20_000, outTok: 200, toolNames: ['run_command'] },
+        { inTok: 1_000, readTok: 21_000, outTok: 200, toolNames: ['run_command'] },
+        { inTok: 1_000, readTok: 22_000, outTok: 200, toolNames: ['run_command'] },
+      ],
+    }]);
+
+    const notified: { title: string; body: string; dismissLabel?: string; actionPrompt?: string }[] = [];
+    const ac = new AbortController();
+    const loop = watchAntigravity({
+      dir,
+      store,
+      alert: true,
+      lang: 'vi',
+      intervalMs: 100,
+      signal: ac.signal,
+      onLine: () => {},
+      notify: (title, body, dismissLabel, actionPrompt) => {
+        notified.push({ title, body, ...(dismissLabel && { dismissLabel }), ...(actionPrompt && { actionPrompt }) });
+        ac.abort();
+      },
+    });
+    await loop;
+
+    assert.equal(notified.length, 1);
+    assert.equal(notified[0]!.title, 'Quotacast · Bị lặp lệnh');
+    assert.equal(notified[0]!.dismissLabel, 'Ngắt vòng lặp');
+    assert.match(notified[0]!.body, /Bấm Stop và chỉ rõ file hoặc lỗi cụ thể để xử lý tiếp\./);
+    assert.equal(
+      notified[0]!.actionPrompt,
+      'Stop repeating the same tool call. State the root cause briefly and propose 1 concrete fix.',
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(store, { recursive: true, force: true });
+  }
 });

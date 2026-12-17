@@ -5,7 +5,6 @@ import { agStoreFile, currentAgGroups, readAgSamples, type AgQuotaSample } from 
 import { agToPercent, modelGroupName } from './antigravity-status.ts';
 import { findAntigravityTranscripts, readAntigravityHistory } from './antigravity.ts';
 import { isBenchRecord } from './bench.ts';
-import { readConfig } from './config.ts';
 import { buildConversions, recordPct } from './diagnose.ts';
 import { thousands, type Lang } from './messages.ts';
 import { emptyMix, tokensOf } from './percent.ts';
@@ -382,12 +381,25 @@ function formatLine1(
   return vi ? `Đã tốn ~${tokStr}` : `Used ~${tokStr}`;
 }
 
+export function parseWatchLang(raw?: string): Lang | null {
+  if (raw === undefined) return null;
+  const v = raw.trim().toLowerCase();
+  if (v === 'en' || v === 'vi') return v;
+  return null;
+}
+
+/** Mặc định luôn là `en`; chỉ chuyển sang `vi` khi truyền `--lang vi` hoặc `QUOTACAST_LANG=vi`. */
+export function resolveWatchLang(explicit?: Lang, env: NodeJS.ProcessEnv = process.env): Lang {
+  if (explicit === 'vi' || explicit === 'en') return explicit;
+  return parseWatchLang(env.QUOTACAST_LANG) ?? 'en';
+}
+
 /**
  * Định dạng thông báo ngắn gọn 2 dòng (không hiển thị mã phiên) và 1 dòng có mốc giờ cho terminal:
  * - Dòng 1: đã tốn · còn lại
  * - Dòng 2: gợi ý hành động cụ thể để xử lý và tiếp tục công việc
  */
-export function formatWatchAlert(alert: AnyWatchAlert, lang: Lang, now: Date = new Date()): FormattedWatchAlert {
+export function formatWatchAlert(alert: AnyWatchAlert, lang: Lang = 'en', now: Date = new Date()): FormattedWatchAlert {
   const vi = lang === 'vi';
   const clock = now.toLocaleTimeString('sv-SE', { hour12: false });
 
@@ -400,44 +412,44 @@ export function formatWatchAlert(alert: AnyWatchAlert, lang: Lang, now: Date = n
   if (alert.kind === 'low_quota') {
     line1 = formatLine1(alert.usedPct, alert.remainingPct, null, lang);
     if (alert.level <= 10) {
-      title = vi ? 'Quotacast · Hạn mức sắp hết' : 'Quotacast · Quota almost out';
+      title = vi ? 'Quotacast · Hạn mức sắp cạn' : 'Quotacast · Quota almost out';
       line2 = vi
-        ? 'Chốt nốt phần đang dở, tránh chạy lệnh đọc nhiều file.'
+        ? 'Chốt gọn thay đổi đang làm, tránh quét thêm nhiều file.'
         : 'Wrap up the current change and avoid broad file scans.';
-      dismissLabel = 'Wrap up';
+      dismissLabel = vi ? 'Chốt việc' : 'Wrap up';
       actionPrompt = 'Wrap up the current change cleanly in 1 final step. Do not scan additional files.';
     } else {
       const leftText = fmtPct(alert.remainingPct, lang);
-      title = vi ? `Quotacast · Còn ~${leftText} hạn mức` : `Quotacast · ~${leftText} quota left`;
+      title = vi ? `Quotacast · Sắp hết hạn mức (~${leftText})` : `Quotacast · ~${leftText} quota left`;
       line2 = vi
-        ? 'Nên chuyển model nhẹ hơn hoặc gom việc để làm tiếp.'
+        ? 'Chuyển sang model nhẹ hơn hoặc gom việc để dùng tiết kiệm.'
         : 'Switch to a lighter model or batch tasks to keep going.';
-      dismissLabel = 'Switch model';
+      dismissLabel = vi ? 'Đổi model' : 'Switch model';
       actionPrompt = undefined;
     }
   } else {
     line1 = formatLine1(alert.estPct, alert.remainingPct, alert.tokens, lang);
     const reason = primaryReason(alert.newReasons);
     if (reason === 'burn') {
-      title = vi ? 'Quotacast · Lượt này tốn nhiều' : 'Quotacast · Heavy burn';
+      title = vi ? 'Quotacast · Đốt hạn mức nhanh' : 'Quotacast · Heavy burn';
       line2 = vi
-        ? 'Bấm Stop, chia việc thành bước nhỏ hơn rồi chạy tiếp.'
+        ? 'Bấm Stop, chia nhỏ việc ra làm từng bước rồi tiếp tục.'
         : 'Press Stop, split the task into smaller steps and continue.';
-      dismissLabel = 'Split task';
+      dismissLabel = vi ? 'Chia nhỏ việc' : 'Split task';
       actionPrompt = 'Stop here. Split the remaining work into smaller steps and do step 1 only.';
     } else if (reason === 'tool_loop') {
-      title = vi ? 'Quotacast · Agent đang lặp' : 'Quotacast · Agent looping';
+      title = vi ? 'Quotacast · Bị lặp lệnh' : 'Quotacast · Agent looping';
       line2 = vi
-        ? 'Bấm Stop, chỉ thẳng file hoặc lỗi cụ thể để chạy tiếp.'
+        ? 'Bấm Stop và chỉ rõ file hoặc lỗi cụ thể để xử lý tiếp.'
         : 'Press Stop and point to the exact file or error to continue.';
-      dismissLabel = 'Break loop';
+      dismissLabel = vi ? 'Ngắt vòng lặp' : 'Break loop';
       actionPrompt = 'Stop repeating the same tool call. State the root cause briefly and propose 1 concrete fix.';
     } else {
-      title = vi ? 'Quotacast · Phiên hơi nặng' : 'Quotacast · Heavy context';
+      title = vi ? 'Quotacast · Hội thoại quá dài' : 'Quotacast · Heavy context';
       line2 = vi
-        ? 'Xong lượt này nên mở chat mới, dán tóm tắt ngắn rồi làm tiếp.'
+        ? 'Xong lượt này nên mở chat mới kèm tóm tắt ngắn.'
         : 'Start a new chat after this turn with a short summary to continue.';
-      dismissLabel = 'New chat';
+      dismissLabel = vi ? 'Mở chat mới' : 'New chat';
       actionPrompt = 'Summarize our current progress, changed files, and exact next step in 5 bullet points so I can continue in a new chat.';
     }
   }
@@ -659,6 +671,8 @@ export interface WatchLoopOptions {
   thresholds?: Partial<WatchThresholds>;
   conversationId?: string;
   includeBench?: boolean;
+  /** Ngôn ngữ hiển thị cảnh báo (`en` mặc định, hoặc `vi` qua `--lang vi` / `QUOTACAST_LANG=vi`). */
+  lang?: Lang;
   signal?: AbortSignal;
   onLine?: (line: string) => void;
   notify?: (title: string, body: string, dismissLabel?: string, actionPrompt?: string) => Promise<NotifyResult | void> | NotifyResult | void;
@@ -671,6 +685,7 @@ export interface WatchLoopOptions {
 export async function watchAntigravity(options: WatchLoopOptions): Promise<void> {
   const intervalMs = Math.max(100, options.intervalMs ?? DEFAULT_WATCH_INTERVAL_MS);
   const thresholds = resolveThresholds(options.thresholds);
+  const watchLang = resolveWatchLang(options.lang);
   const write = options.onLine ?? ((line: string) => console.log(line));
   const notify = options.notify
     ?? ((title: string, body: string, dismissLabel?: string, actionPrompt?: string) =>
@@ -680,8 +695,7 @@ export async function watchAntigravity(options: WatchLoopOptions): Promise<void>
       }));
   const tracker = new WatchTracker();
 
-  const config = await readConfig(options.store);
-  const vi = config.ngon_ngu === 'vi';
+  const vi = watchLang === 'vi';
   const modeText = options.alert
     ? (vi ? 'bật báo động Windows + terminal' : 'Windows alert + terminal')
     : (vi ? 'chỉ terminal (thêm --alert để bật báo động Windows)' : 'terminal only (add --alert for Windows alert)');
@@ -700,8 +714,7 @@ export async function watchAntigravity(options: WatchLoopOptions): Promise<void>
       if (sig === lastSig) return;
       lastSig = sig;
 
-      const [latestConfig, samples, report] = await Promise.all([
-        readConfig(options.store),
+      const [samples, report] = await Promise.all([
         readAgSamples(options.store),
         readAntigravityHistory(options.dir).catch(() => null),
       ]);
@@ -718,7 +731,7 @@ export async function watchAntigravity(options: WatchLoopOptions): Promise<void>
       const freshLow = tracker.filterLowQuota(evalRes.groupQuotas, thresholds.lowQuotaLevels);
       const allFresh: AnyWatchAlert[] = [...freshCmds, ...freshLow];
       for (const alert of allFresh) {
-        const formatted = formatWatchAlert(alert, latestConfig.ngon_ngu, now);
+        const formatted = formatWatchAlert(alert, watchLang, now);
         write(formatted.terminalLine);
         if (options.alert) {
           Promise.resolve(notify(formatted.title, formatted.body, formatted.dismissLabel, formatted.actionPrompt)).catch(() => { /* fallback an toàn */ });

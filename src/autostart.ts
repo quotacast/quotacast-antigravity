@@ -125,6 +125,8 @@ export interface AutostartOptions {
   pidFile?: string;
   nodePath?: string;
   cliPath?: string;
+  /** Ngôn ngữ hiển thị thẻ cảnh báo (`en` mặc định, `vi` sẽ lưu `--lang vi` vào Startup VBS và tiến trình ngầm). */
+  lang?: Lang;
   extraArgs?: readonly string[];
   isNodePid?: (pid: number) => Promise<boolean>;
   spawnWatch?: (nodePath: string, cliPath: string, extraArgs: readonly string[]) => number;
@@ -165,7 +167,12 @@ function resolveCtx(options: AutostartOptions) {
   const pidFile = options.pidFile ?? defaultPidFile();
   const nodePath = options.nodePath ?? process.execPath;
   const cliPath = options.cliPath ?? path.resolve(process.argv[1] ?? '');
-  const extraArgs = options.extraArgs ?? [];
+  const baseArgs = [...(options.extraArgs ?? [])];
+  const hasLangFlag = baseArgs.some((a) => a === '--lang' || a.startsWith('--lang='));
+  if (!hasLangFlag && options.lang === 'vi') {
+    baseArgs.push('--lang', 'vi');
+  }
+  const extraArgs: readonly string[] = baseArgs;
   const isNodePid = options.isNodePid ?? ((pid: number) => isNodeProcess(pid, platform));
   const spawnWatch = options.spawnWatch ?? defaultSpawnWatch;
   const killPid = options.killPid ?? defaultKillPid;

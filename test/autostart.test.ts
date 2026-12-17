@@ -220,3 +220,36 @@ test('autostart CLI: --help liệt kê đủ enable/disable/status và lệnh st
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('autostart: enableAutostart lưu --lang vi vào Startup VBS & tiến trình ngầm (mặc định en không ghi thêm)', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'qc-autostart-lang-'));
+  const startupDir = path.join(root, 'Startup');
+  const pidFile = path.join(root, 'local', 'watch.pid');
+  try {
+    const spawned: (readonly string[])[] = [];
+    const base = {
+      platform: 'win32' as const,
+      startupDir,
+      pidFile,
+      nodePath: 'node.exe',
+      cliPath: 'dist\\cli.js',
+      isNodePid: async () => false,
+      spawnWatch: (_n: string, _c: string, extraArgs: readonly string[]) => {
+        spawned.push(extraArgs);
+        return 88881;
+      },
+    };
+
+    await enableAutostart({ ...base, lang: 'en' });
+    const vbsEn = await readFile(path.join(startupDir, AUTOSTART_FILE_NAME), 'utf8');
+    assert.ok(!vbsEn.includes('--lang'));
+    assert.deepEqual(spawned[0], []);
+
+    await enableAutostart({ ...base, lang: 'vi' });
+    const vbsVi = await readFile(path.join(startupDir, AUTOSTART_FILE_NAME), 'utf8');
+    assert.ok(vbsVi.includes(' enable --lang vi'));
+    assert.deepEqual(spawned[1], ['--lang', 'vi']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

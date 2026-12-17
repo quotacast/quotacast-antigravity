@@ -132,6 +132,7 @@ chi phí ≈ giá_đọc_đệm × (N × C₀ + Δ × N(N − 1) / 2)
 | `--window <5h\|7d\|all>` | cửa sổ thời gian cho diagnose (mặc định: 5h, tự lùi 7d nếu 5h chưa có lệnh) |
 | `--tip` | thêm 1 dòng cảnh báo cho statusline/log-quota nếu lệnh vừa xong bất thường |
 | `--alert` | bật âm thanh + thông báo góc màn hình Windows cho lệnh watch |
+| `--lang <en\|vi>` | ngôn ngữ hiển thị thẻ cảnh báo cho watch/enable (mặc định en, hoặc QUOTACAST_LANG) |
 | `--interval <ms>` | chu kỳ quét log (ms) cho watch (mặc định 1500, tối thiểu 500) |
 | `--max-burn <pct>` | ngưỡng % hạn mức đốt trong 1 lượt cho watch (mặc định 5) |
 | `--max-steps <n>` | ngưỡng dự phòng số bước gọi tool khi chưa có hệ số % (mặc định 12) |
