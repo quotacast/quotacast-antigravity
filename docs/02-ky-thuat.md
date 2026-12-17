@@ -17,6 +17,7 @@ Mã nguồn viết bằng TypeScript thuần chuẩn ESM (`erasableSyntaxOnly`, 
 | `antigravity-status.ts` | Quy đổi token → % hạn mức 5 giờ và thanh trạng thái 1 dòng cho Antigravity. |
 | `antigravity.ts` | Đọc lịch sử cục bộ của Antigravity (chỉ đọc transcript.jsonl, không mạng, không giữ nội dung). |
 | `auto-label.ts` | SỰ THẬT đo được của một lệnh, lấy từ log sau khi lệnh xong. Không gọi mô hình, không tốn token. |
+| `autostart.ts` | Quản lý chạy ngầm & tự khởi động Windows (Current User, Startup VBS + PID lock, 0 thư viện ngoài, không cần Admin). |
 | `backtest.ts` | Chạy thử dự báo trên lịch sử cũ. Chỉ làm việc với con số. Phương pháp: docs/phuong-phap.md. |
 | `bench.ts` | Nhận diện và tách dữ liệu bài test (bench) khỏi lịch sử thật khi học dự báo. |
 | `burn.ts` | Tốc độ tiêu thụ (burn rate) theo token và USD quy đổi. |
@@ -35,6 +36,7 @@ Mã nguồn viết bằng TypeScript thuần chuẩn ESM (`erasableSyntaxOnly`, 
 | `store.ts` | Kho của quotacast trên máy (mặc định ~/.token-forecast). Chỉ chứa mã và con số. |
 | `types.ts` | Khai báo kiểu dữ liệu cốt lõi (`Usage`, `Totals`, `Step`, `Command`, `Project`, `Report`). |
 | `variables.ts` | Biến số biết TRƯỚC khi chạy (docs/bien-so.md, nhóm A), quy thành mã bậc để dùng làm tín hiệu dự báo. |
+| `watch.ts` | Theo dõi phiên Antigravity thời gian thực & cảnh báo sớm khi đốt quota bất thường (100% cục bộ, 0 thư viện ngoài). |
 <!-- AUTO:END:src-files -->
 
 ## 2. Nguồn dữ liệu & đếm token (Antigravity)
@@ -111,6 +113,10 @@ chi phí ≈ giá_đọc_đệm × (N × C₀ + Δ × N(N − 1) / 2)
 | `statusline` | xem nhanh thanh trạng thái 1 dòng (hạn mức + dự báo lệnh tới / đang chạy) |
 | `diagnose` | bắt bệnh nhiều phiên song song, nguyên nhân đốt hạn mức & tiết kiệm ước tính (tên phụ: benh) |
 | `review` | kiểm tra lệnh vừa hoàn thành gần nhất xem có đốt bất thường không (tên phụ: sau-lenh) |
+| `watch` | theo dõi phiên đang chạy thời gian thực & báo động sớm (tên phụ: theo-doi) |
+| `enable` | bật tự khởi động cùng Windows & chạy ngầm watch --alert ngay |
+| `disable` | dừng watch --alert chạy ngầm & gỡ tự khởi động Windows |
+| `status` | xem trạng thái tiến trình watch chạy ngầm & tự khởi động Windows |
 | `quy-doi` | hướng dẫn hiệu chuẩn quy đổi token sang % hạn mức 5 giờ |
 | `hoc` | đọc toàn bộ lịch sử cục bộ, ghi bản tóm tắt (chỉ số) vào kho |
 | `bien-so` | đánh giá walk-forward dự báo trên dữ liệu mới (--tu, --den đổi khoảng thời gian) |
@@ -125,12 +131,18 @@ chi phí ≈ giá_đọc_đệm × (N × C₀ + Δ × N(N − 1) / 2)
 | `--prompt <chuỗi>` | lời giao việc hiện tại để trích ngôn ngữ (hoặc biến môi trường QUOTACAST_PROMPT) |
 | `--window <5h\|7d\|all>` | cửa sổ thời gian cho diagnose (mặc định: 5h, tự lùi 7d nếu 5h chưa có lệnh) |
 | `--tip` | thêm 1 dòng cảnh báo cho statusline/log-quota nếu lệnh vừa xong bất thường |
+| `--alert` | bật âm thanh + thông báo góc màn hình Windows cho lệnh watch |
+| `--interval <ms>` | chu kỳ quét log (ms) cho watch (mặc định 1500, tối thiểu 500) |
+| `--max-burn <pct>` | ngưỡng % hạn mức đốt trong 1 lượt cho watch (mặc định 5) |
+| `--max-steps <n>` | ngưỡng dự phòng số bước gọi tool khi chưa có hệ số % (mặc định 12) |
+| `--max-c0 <n>` | ngưỡng ngữ cảnh C0 cảnh báo cho watch (mặc định 400000) |
+| `--max-streak <n>` | ngưỡng số lần lặp cùng 1 tool liên tiếp cho watch (mặc định 3) |
 | `--bench` | gắn thẻ phiên bài test (hoặc QUOTACAST_BENCH=1) để tách khỏi lịch sử thật |
 | `--gom-bench` | tính gộp cả dữ liệu bài test khi chạy bien-so / diagnose / review |
 | `--so <n>` | số lệnh gần nhất cần hiện (mặc định 20, 0 = tất cả) |
 | `--kho <thư mục>` | nơi lưu số hạn mức (mặc định ~/.token-forecast) |
 
-Tên phụ tiếng Việt (`ALIASES`): `cau-hinh` → `config` · `han-muc` → `quota` · `ghi-han-muc` → `log-quota` · `benh` → `diagnose` · `sau-lenh` → `review`.
+Tên phụ tiếng Việt (`ALIASES`): `cau-hinh` → `config` · `han-muc` → `quota` · `ghi-han-muc` → `log-quota` · `benh` → `diagnose` · `sau-lenh` → `review` · `theo-doi` → `watch`.
 <!-- AUTO:END:cli-commands -->
 
 ## 5. Riêng tư & bảo mật

@@ -3,6 +3,14 @@ import { parseArgs } from 'node:util';
 import { agQuotaReport, parseAgUsage, readAgSamples, saveAgSample, type AgQuotaSample } from './antigravity-quota.ts';
 import { agStatusLineFull, agWalkForward, agWalkForwardText, type AgStatusOptions } from './antigravity-status.ts';
 import { defaultAntigravityDir, readAntigravityHistory } from './antigravity.ts';
+import {
+  disableAutostart,
+  enableAutostart,
+  formatDisableResult,
+  formatEnableResult,
+  formatStatusResult,
+  getAutostartStatus,
+} from './autostart.ts';
 import { antigravityProjectTable, burnRateLines } from './burn.ts';
 import { DEFAULTS, readConfig } from './config.ts';
 import { ALIASES, runControl } from './control.ts';
@@ -17,6 +25,11 @@ import { tuning } from './forecast.ts';
 import { commandTable, modelTable } from './format.ts';
 import type { Lang } from './messages.ts';
 import { defaultStoreDir, learnReport } from './store.ts';
+import {
+  DEFAULT_WATCH_INTERVAL_MS,
+  DEFAULT_WATCH_THRESHOLDS,
+  watchAntigravity,
+} from './watch.ts';
 
 const HELP = `quotacast-antigravity: token usage & quota forecast from local Antigravity history (read-only, local-only)
 
@@ -28,6 +41,10 @@ const HELP = `quotacast-antigravity: token usage & quota forecast from local Ant
   statusline         print 1-line status bar (quota + next-task / in-run forecast)
   diagnose           rank parallel sessions, root causes & estimated quota savings (alias: benh)
   review             check the most recent completed command for abnormal burn (alias: sau-lenh)
+  watch              monitor active sessions in real time & warn on abnormal burn (alias: theo-doi)
+  enable             enable Windows autostart & start watch --alert in background
+  disable            stop background watch --alert & remove Windows autostart
+  status             show background watch process & Windows autostart status
   quy-doi            instructions for token-to-% conversion calibration
   hoc                scan local history and save numeric session digests to store
   bien-so            walk-forward forecast evaluation (--tu, --den set time window)
@@ -38,6 +55,12 @@ const HELP = `quotacast-antigravity: token usage & quota forecast from local Ant
   --prompt <text>        current prompt text for language detection (or QUOTACAST_PROMPT env)
   --window <5h|7d|all>   time window for diagnose (default: 5h, falls back to 7d if 5h is empty)
   --tip                  append a 1-line warning to statusline/log-quota if last task was abnormal
+  --alert                enable Windows sound + popup notification for watch
+  --interval <ms>        polling interval in ms for watch (default 1500, min 500)
+  --max-burn <pct>       single-turn quota burn % alert threshold for watch (default 5)
+  --max-steps <n>        fallback tool-step alert threshold when % conversion is unavailable (default 12)
+  --max-c0 <n>           context C0 alert threshold for watch (default 400000)
+  --max-streak <n>       repeated same-tool alert threshold for watch (default 3)
   --bench                tag benchmark session (or QUOTACAST_BENCH=1) to exclude from real history
   --gom-bench            include benchmark data in bien-so / diagnose / review
   --so <n>               number of recent commands to show (default 20, 0 = all)
@@ -53,6 +76,10 @@ const HELP_VI = `quotacast-antigravity: bảng chi phí token & dự báo hạn 
   statusline         xem nhanh thanh trạng thái 1 dòng (hạn mức + dự báo lệnh tới / đang chạy)
   diagnose           bắt bệnh nhiều phiên song song, nguyên nhân đốt hạn mức & tiết kiệm ước tính (tên phụ: benh)
   review             kiểm tra lệnh vừa hoàn thành gần nhất xem có đốt bất thường không (tên phụ: sau-lenh)
+  watch              theo dõi phiên đang chạy thời gian thực & báo động sớm (tên phụ: theo-doi)
+  enable             bật tự khởi động cùng Windows & chạy ngầm watch --alert ngay
+  disable            dừng watch --alert chạy ngầm & gỡ tự khởi động Windows
+  status             xem trạng thái tiến trình watch chạy ngầm & tự khởi động Windows
   quy-doi            hướng dẫn hiệu chuẩn quy đổi token sang % hạn mức 5 giờ
   hoc                đọc toàn bộ lịch sử cục bộ, ghi bản tóm tắt (chỉ số) vào kho
   bien-so            đánh giá walk-forward dự báo trên dữ liệu mới (--tu, --den đổi khoảng thời gian)
@@ -63,6 +90,12 @@ const HELP_VI = `quotacast-antigravity: bảng chi phí token & dự báo hạn 
   --prompt <chuỗi>       lời giao việc hiện tại để trích ngôn ngữ (hoặc biến môi trường QUOTACAST_PROMPT)
   --window <5h|7d|all>   cửa sổ thời gian cho diagnose (mặc định: 5h, tự lùi 7d nếu 5h chưa có lệnh)
   --tip                  thêm 1 dòng cảnh báo cho statusline/log-quota nếu lệnh vừa xong bất thường
+  --alert                bật âm thanh + thông báo góc màn hình Windows cho lệnh watch
+  --interval <ms>        chu kỳ quét log (ms) cho watch (mặc định 1500, tối thiểu 500)
+  --max-burn <pct>       ngưỡng % hạn mức đốt trong 1 lượt cho watch (mặc định 5)
+  --max-steps <n>        ngưỡng dự phòng số bước gọi tool khi chưa có hệ số % (mặc định 12)
+  --max-c0 <n>           ngưỡng ngữ cảnh C0 cảnh báo cho watch (mặc định 400000)
+  --max-streak <n>       ngưỡng số lần lặp cùng 1 tool liên tiếp cho watch (mặc định 3)
   --bench                gắn thẻ phiên bài test (hoặc QUOTACAST_BENCH=1) để tách khỏi lịch sử thật
   --gom-bench            tính gộp cả dữ liệu bài test khi chạy bien-so / diagnose / review
   --so <n>               số lệnh gần nhất cần hiện (mặc định 20, 0 = tất cả)
@@ -168,6 +201,12 @@ async function main(): Promise<number> {
       prompt: { type: 'string' },
       window: { type: 'string' },
       tip: { type: 'boolean' },
+      alert: { type: 'boolean' },
+      interval: { type: 'string' },
+      'max-burn': { type: 'string' },
+      'max-steps': { type: 'string' },
+      'max-c0': { type: 'string' },
+      'max-streak': { type: 'string' },
       bench: { type: 'boolean' },
       'gom-bench': { type: 'boolean' },
       so: { type: 'string' },
@@ -194,7 +233,7 @@ async function main(): Promise<number> {
     ));
     return 1;
   }
-  if (!['du-an', 'lenh', 'mo-hinh', 'quota', 'log-quota', 'statusline', 'diagnose', 'review', 'quy-doi', 'hoc', 'bien-so', 'config'].includes(command) ||
+  if (!['du-an', 'lenh', 'mo-hinh', 'quota', 'log-quota', 'statusline', 'diagnose', 'review', 'watch', 'enable', 'disable', 'status', 'quy-doi', 'hoc', 'bien-so', 'config'].includes(command) ||
       !Number.isInteger(limit) || limit < 0 ||
       (command === 'lenh' && !name)) {
     console.error(helpOf());
@@ -248,6 +287,78 @@ async function main(): Promise<number> {
       includeBench,
     });
     console.log(formatReviewLine(rev, config.ngon_ngu)!);
+    return 0;
+  }
+  if (command === 'watch') {
+    const parsePosInt = (raw: string | undefined, fallback: number, min: number, flag: string): number | null => {
+      if (raw === undefined) return fallback;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < min) {
+        console.error(msg(`Giá trị không hợp lệ cho ${flag}: ${raw} (cần số nguyên ≥ ${min}).`, `Invalid value for ${flag}: ${raw} (need integer ≥ ${min}).`));
+        return null;
+      }
+      return n;
+    };
+    const parsePosNum = (raw: string | undefined, fallback: number, min: number, max: number, flag: string): number | null => {
+      if (raw === undefined) return fallback;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < min || n > max) {
+        console.error(msg(`Giá trị không hợp lệ cho ${flag}: ${raw} (cần số trong khoảng ${min}..${max}).`, `Invalid value for ${flag}: ${raw} (need number in ${min}..${max}).`));
+        return null;
+      }
+      return n;
+    };
+    const intervalMs = parsePosInt(values.interval, DEFAULT_WATCH_INTERVAL_MS, 500, '--interval');
+    const maxBurnPct = parsePosNum(values['max-burn'], DEFAULT_WATCH_THRESHOLDS.maxBurnPct, 1, 100, '--max-burn');
+    const maxSteps = parsePosInt(values['max-steps'], DEFAULT_WATCH_THRESHOLDS.maxSteps, 1, '--max-steps');
+    const maxC0 = parsePosInt(values['max-c0'], DEFAULT_WATCH_THRESHOLDS.maxC0, 1, '--max-c0');
+    const maxStreak = parsePosInt(values['max-streak'], DEFAULT_WATCH_THRESHOLDS.maxStreak, 2, '--max-streak');
+    if (intervalMs === null || maxBurnPct === null || maxSteps === null || maxC0 === null || maxStreak === null) return 1;
+
+    const ac = new AbortController();
+    const stop = () => ac.abort();
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    try {
+      await watchAntigravity({
+        dir,
+        store,
+        alert: values.alert === true,
+        intervalMs,
+        thresholds: { maxBurnPct, maxSteps, maxC0, maxStreak },
+        ...(values.conversation && { conversationId: values.conversation }),
+        includeBench,
+        signal: ac.signal,
+      });
+    } finally {
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+    }
+    return 0;
+  }
+  if (command === 'enable') {
+    const extraArgs: string[] = [];
+    if (values.dir) extraArgs.push('--dir', values.dir);
+    if (values.kho) extraArgs.push('--kho', values.kho);
+    if (values.conversation) extraArgs.push('--conversation', values.conversation);
+    if (values.interval) extraArgs.push('--interval', values.interval);
+    if (values['max-burn']) extraArgs.push('--max-burn', values['max-burn']);
+    if (values['max-steps']) extraArgs.push('--max-steps', values['max-steps']);
+    if (values['max-c0']) extraArgs.push('--max-c0', values['max-c0']);
+    if (values['max-streak']) extraArgs.push('--max-streak', values['max-streak']);
+    if (includeBench) extraArgs.push('--gom-bench');
+    const res = await enableAutostart({ extraArgs });
+    (res.ok ? console.log : console.error)(formatEnableResult(res, currentLang));
+    return res.ok ? 0 : 1;
+  }
+  if (command === 'disable') {
+    const res = await disableAutostart();
+    (res.ok ? console.log : console.error)(formatDisableResult(res, currentLang));
+    return res.ok ? 0 : 1;
+  }
+  if (command === 'status') {
+    const res = await getAutostartStatus();
+    console.log(formatStatusResult(res, currentLang));
     return 0;
   }
   if (command === 'quota') {

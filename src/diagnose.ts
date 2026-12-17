@@ -109,7 +109,7 @@ const mixOfRecord = (r: CommandRecord): Mix => ({
   output: r.usage.output,
 });
 
-function buildConversions(report: Report, samples: AgQuotaSample[]): Map<string, AgConversion> {
+export function buildConversions(report: Report, samples: AgQuotaSample[]): Map<string, AgConversion> {
   const map = new Map<string, AgConversion>();
   const groups = new Set<string>();
   for (const t of report.timeline) {
@@ -125,7 +125,7 @@ function buildConversions(report: Report, samples: AgQuotaSample[]): Map<string,
   return map;
 }
 
-function recordPct(r: CommandRecord, convs: Map<string, AgConversion>): number | null {
+export function recordPct(r: CommandRecord, convs: Map<string, AgConversion>): number | null {
   const g = modelGroupName(r.model);
   const conv = g ? convs.get(g) : undefined;
   return conv ? agToPercent(conv, mixOfRecord(r)) : null;

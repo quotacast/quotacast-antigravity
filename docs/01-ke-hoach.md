@@ -14,7 +14,7 @@ Tài liệu dành cho người đọc lần đầu, đối tác kỹ thuật ho�
 | Yêu cầu Node.js | `>=22.18` (chạy thẳng TypeScript, không cần build) |
 | Thư viện chạy kèm (runtime deps) | `0` (zero runtime dependencies) |
 | Nền tảng hỗ trợ | Antigravity CLI (chỉ đọc cục bộ, 0 lời gọi mạng) |
-| Quy mô mã nguồn | `24` file trong `src/` · `8` file test trong `test/` |
+| Quy mô mã nguồn | `26` file trong `src/` · `10` file test trong `test/` |
 | Bảng giá API công khai (`src/pricing.ts`) | `21` mô hình (mô hình ngoài bảng trả `null`, hiển thị `?`) |
 <!-- AUTO:END:project-meta -->
 

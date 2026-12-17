@@ -20,6 +20,7 @@ export const ALIASES: Record<string, string> = {
   'ghi-han-muc': 'log-quota',
   'benh': 'diagnose',
   'sau-lenh': 'review',
+  'theo-doi': 'watch',
 };
 
 export interface Result { ok: boolean; text: string }
